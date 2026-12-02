@@ -25,6 +25,11 @@ jobs:
           extensions: mbstring, xml, ctype, iconv, intl, pdo, pdo_sqlite
           coverage: none
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Cache Composer dependencies
         uses: actions/cache@v3
         with:
@@ -42,6 +47,11 @@ jobs:
           # Используем SQLite в памяти для быстрых тестов в CI
           sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' .env
           sed -i 's/^DB_DATABASE=.*/DB_DATABASE=:memory:/' .env
+
+      - name: Build Frontend Assets
+        run: |
+          npm install
+          npm run build
 
       - name: 2. Linter & Formatter (Laravel Pint)
         run: ./vendor/bin/pint --test
