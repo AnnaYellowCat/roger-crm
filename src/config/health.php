@@ -1,8 +1,11 @@
 <?php
 
+use App\Health\Checks\CacheCheck;
+use App\Health\Checks\DatabaseCheck;
+
 return [
     'checks' => [
-        \App\Health\Checks\DatabaseCheck::class,
-        \App\Health\Checks\CacheCheck::class,
+        DatabaseCheck::class,
+        CacheCheck::class,
     ],
 ];

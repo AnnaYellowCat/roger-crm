@@ -15,7 +15,7 @@ class CacheCheck implements HealthCheckInterface
 
     public function check(): array
     {
-        $key = 'health_probe_' . bin2hex(random_bytes(4));
+        $key = 'health_probe_'.bin2hex(random_bytes(4));
 
         try {
             Cache::put($key, '1', 5);

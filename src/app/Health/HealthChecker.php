@@ -26,25 +26,25 @@ class HealthChecker
                 $r = $check->check();
                 $results[$name] = [
                     'status' => $r['ok'] ? 'ok' : 'fail',
-                    'meta'   => $r['meta'] ?? [],
+                    'meta' => $r['meta'] ?? [],
                 ];
-                if (!$r['ok']) {
+                if (! $r['ok']) {
                     $overall = 'fail';
                 }
             } catch (Throwable $e) {
                 Log::warning("health check failed: {$name}", ['exception' => $e]);
                 $results[$name] = [
                     'status' => 'error',
-                    'meta'   => ['error' => $e->getMessage()],
+                    'meta' => ['error' => $e->getMessage()],
                 ];
                 $overall = 'fail';
             }
         }
 
         return [
-            'status'    => $overall,
+            'status' => $overall,
             'timestamp' => now()->toIso8601String(),
-            'checks'    => $results,
+            'checks' => $results,
         ];
     }
 }

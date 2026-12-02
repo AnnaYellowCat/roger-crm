@@ -9,8 +9,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(HealthChecker::class, fn () =>
-            new HealthChecker(config('health.checks', []))
+        $this->app->singleton(HealthChecker::class, fn () => new HealthChecker(config('health.checks', []))
         );
     }
 
