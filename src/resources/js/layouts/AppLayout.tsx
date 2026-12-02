@@ -1,9 +1,37 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { AppLayoutProps, AuthButtons, Footer, FooterBottom, FooterContent, FooterSection, Header, HeaderContent, LayoutContainer, Logo, MainContent, Nav, NavLink, UserMenu, UserInfo, UserName, UserEmail, DropdownMenu, DropdownItem, CurrentPageProps, AuthLink, } from "./sources";
+import {
+    AppLayoutProps,
+    AuthButtons,
+    Footer,
+    FooterBottom,
+    FooterContent,
+    FooterSection,
+    Header,
+    HeaderContent,
+    LayoutContainer,
+    Logo,
+    MainContent,
+    Nav,
+    NavLink,
+    UserMenu,
+    UserInfo,
+    UserName,
+    UserEmail,
+    DropdownMenu,
+    DropdownItem,
+    CurrentPageProps,
+    AuthLink,
+} from './sources';
+
+type AuthUser = {
+    name: string;
+    email: string;
+};
 
 const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
-    const { auth } = usePage<CurrentPageProps>().props;
-    const { user } = auth;
+    const page = usePage<CurrentPageProps>();
+    const auth = (page.props as { auth?: { user?: AuthUser | null } }).auth;
+    const user = auth?.user ?? null;
 
     const handleLogout = () => router.post('/logout');
 
@@ -20,21 +48,11 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                         </NavLink>
                         {user && (
                             <>
-                                <NavLink>
-                                    <Link href="/map">Карта</Link>
-                                </NavLink>
-                                <NavLink>
-                                    <Link href="/users">Пользователи</Link>
-                                </NavLink>
-                                <NavLink>
-                                    <Link href="/offers">Акции</Link>
-                                </NavLink>
-                                <NavLink>
-                                    <Link href="/bookings">Брони</Link>
-                                </NavLink>
-                                <NavLink>
-                                    <Link href="/transactions">Транзакции</Link>
-                                </NavLink>
+                                <NavLink><Link href="/map">Карта</Link></NavLink>
+                                <NavLink><Link href="/users">Пользователи</Link></NavLink>
+                                <NavLink><Link href="/offers">Акции</Link></NavLink>
+                                <NavLink><Link href="/bookings">Брони</Link></NavLink>
+                                <NavLink><Link href="/transactions">Транзакции</Link></NavLink>
                             </>
                         )}
                     </Nav>
