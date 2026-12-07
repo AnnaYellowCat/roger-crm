@@ -49,10 +49,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                         {user && (
                             <>
                                 <NavLink><Link href="/map">Карта</Link></NavLink>
-                                <NavLink><Link href="/users">Пользователи</Link></NavLink>
-                                <NavLink><Link href="/offers">Акции</Link></NavLink>
-                                <NavLink><Link href="/bookings">Брони</Link></NavLink>
-                                <NavLink><Link href="/transactions">Транзакции</Link></NavLink>
                             </>
                         )}
                     </Nav>
@@ -101,10 +97,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                         <h3>Быстрые ссылки</h3>
                         <p><Link href="/">Главная</Link></p>
                         {user && <p><Link href="/map">Карта</Link></p>}
-                        {user && <p><Link href="/users">Пользователи</Link></p>}
-                        {user && <p><Link href="/offers">Акции</Link></p>}
-                        {user && <p><Link href="/bookings">Брони</Link></p>}
-                        {user && <p><Link href="/transactions">Транзакции</Link></p>}
                     </FooterSection>
                 </FooterContent>
 
