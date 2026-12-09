@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\BookingCancellationReason;
 use App\Enums\BuildingType;
+use App\Models\Booking;
 use App\Models\Building;
 use Exception;
 use Illuminate\Http\Request;
@@ -70,19 +70,9 @@ class MapController extends Controller
 
         if ($wasAvailable === true && $willBeAvailable === false) {
             try {
-                // $activeBookings = $building->bookings()->where('status', 'active')->with(['user', 'seats'])->get();
-
-                // foreach ($activeBookings as $booking) {
-                //     $booking->cancel(BookingCancellationReason::BUILDING_UNAVAILABLE);
-                // }
-
                 $building->update($validated);
+                $message = 'Постройка обновлена! ';
 
-                $message = 'Постройка обновлена! '; // .
-
-                //           ($activeBookings->count() > 0
-                //            ? "Отменено {$activeBookings->count()} активных бронирований с компенсацией."
-                //            : 'Активных бронирований не было.');
                 return redirect()->back()->with('success', $message);
             } catch (Exception $e) {
                 return redirect()->back()->with('error', 'Ошибка при обновлении постройки: '.$e->getMessage());
@@ -102,16 +92,12 @@ class MapController extends Controller
     {
         $request->validate(['deletion_reason' => 'nullable|string|max:255']);
         $deletionReason = $request->input('deletion_reason', 'Постройка удалена администратором');
+
         try {
-            // $activeBookings = $building->bookings()->where('status', 'active')->with(['user', 'seats'])->get();
-            // foreach ($activeBookings as $booking) {
-            //     $booking->cancel(BookingCancellationReason::BUILDING_UNAVAILABLE);
-            //     $booking->refresh();
-            // }
             $building->update(['deletion_reason' => $deletionReason]);
             $building->delete();
             $building->seats()->update(['is_available' => false]);
-            $message = 'Постройка удалена! Все связанные бронирования отменены.';
+            $message = 'Постройка удалена!';
 
             return redirect()->back()->with('success', $message);
         } catch (Exception $e) {
@@ -129,5 +115,21 @@ class MapController extends Controller
         $building->update($validated);
 
         return redirect()->back();
+    }
+
+    public function getOccupiedPeriods(Request $request, Building $building)
+    {
+        $bookings = Booking::where('building_id', $building->id)
+            ->where('status', 'active')
+            ->get()
+            ->map(function ($booking) {
+                return [
+                    'id' => $booking->id,
+                    'start' => $booking->booking_date,
+                    'end' => $booking->booking_end_date ?? $booking->booking_date,
+                ];
+            });
+
+        return response()->json(['occupied_periods' => $bookings]);
     }
 }
