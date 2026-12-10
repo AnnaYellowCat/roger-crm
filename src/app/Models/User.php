@@ -34,6 +34,21 @@ class User extends Authenticatable
         ];
     }
 
+    public function bookings()
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    public function activeBookings()
+    {
+        return $this->bookings()->where('status', 'active');
+    }
+
+    public function paidBookings()
+    {
+        return $this->bookings()->where('payment_status', 'paid');
+    }
+
     public function transactions()
     {
         return $this->hasMany(Transaction::class);
@@ -63,6 +78,7 @@ class User extends Authenticatable
 
             Transaction::create([
                 'user_id' => $this->id,
+                'booking_id' => $metadata['booking_id'] ?? null,
                 'amount' => $amount,
                 'type' => $type,
                 'status' => Transaction::STATUS_COMPLETED,
@@ -98,12 +114,48 @@ class User extends Authenticatable
         );
     }
 
+    public function makePayment($amount, $description = null, $metadata = [])
+    {
+        return $this->changeBalance(
+            -abs($amount),
+            $description,
+            Transaction::TYPE_PAYMENT,
+            $metadata
+        );
+    }
+
     public function getPaymentHistory($limit = 50)
     {
         return $this->transactions()
             ->latest()
             ->limit($limit)
             ->get();
+    }
+
+    public function getTransactionStats()
+    {
+        $transactions = $this->transactions()->whereYear('created_at', date('Y'))->get();
+
+        $monthlyStats = $transactions->groupBy(function ($transaction) {
+            return $transaction->created_at->format('Y-m');
+        })->map(function ($monthTransactions, $yearMonth) {
+            return [
+                'year' => substr($yearMonth, 0, 4),
+                'month' => substr($yearMonth, 5, 2),
+                'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+            ];
+        })->sortByDesc(function ($item) {
+            return $item['year'].$item['month'];
+        })->values();
+
+        return [
+            'total_income' => $this->transactions()->where('amount', '>', 0)->sum('amount'),
+            'total_expenses' => abs($this->transactions()->where('amount', '<', 0)->sum('amount')),
+            'transaction_count' => $this->transactions()->count(),
+            'last_transaction' => $this->transactions()->latest()->first(),
+            'monthly_stats' => $monthlyStats,
+        ];
     }
 
     public function getFormattedBalance()

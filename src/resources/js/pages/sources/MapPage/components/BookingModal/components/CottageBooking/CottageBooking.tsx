@@ -202,14 +202,14 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
             const currentMonth = new Date().getMonth() + 1;
             const currentYear = new Date().getFullYear();
 
-            const response = await fetch(`/buildings/${building.id}/occupied-cottage-periods?month=${currentMonth}&year=${currentYear}`);
+            // const response = await fetch(`/buildings/${building.id}/occupied-cottage-periods?month=${currentMonth}&year=${currentYear}`);
 
-            if (response.ok) {
-                const data: IOccupiedPeriodsData = await response.json();
-                setOccupiedPeriods(data.occupied_periods || []);
-            } else {
-                setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
-            }
+            // if (response.ok) {
+            //     const data: IOccupiedPeriodsData = await response.json();
+            //     setOccupiedPeriods(data.occupied_periods || []);
+            // } else {
+            //     setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
+            // }
         } catch (error) {
             console.error('Ошибка загрузки занятых периодов:', error);
             setOccupiedPeriodsError('Ошибка при загрузке занятых периодов');
@@ -364,6 +364,11 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
 
         const { totalCost, overnightCount } = calculateBookingDetails();
 
+        const formatLocalDate = (date: Date) => {
+            const pad = (num: number) => num.toString().padStart(2, '0');
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+        };
+
         if (autoPay && userBalance.balance < totalCost) {
             if (!window.confirm(`На вашем балансе недостаточно средств (${userBalance.formatted}). Вы можете создать бронь без оплаты сейчас и оплатить позже. Продолжить?`)) {
                 return;
@@ -374,8 +379,8 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
                 const formData: IBookingFormData = {
                     building_id: building.id,
                     seat_ids: seatIds,
-                    booking_date: startDateTime.toISOString(),
-                    booking_end_date: endDateTime.toISOString(),
+                    booking_date: formatLocalDate(startDateTime),
+                    booking_end_date: formatLocalDate(endDateTime),
                     include_overnight: overnightCount > 0,
                     total_overnights: overnightCount,
                     auto_pay: false
@@ -387,8 +392,8 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
         const formData: IBookingFormData = {
             building_id: building.id,
             seat_ids: seatIds,
-            booking_date: startDateTime.toISOString(),
-            booking_end_date: endDateTime.toISOString(),
+            booking_date: formatLocalDate(startDateTime),
+            booking_end_date: formatLocalDate(endDateTime),
             include_overnight: overnightCount > 0,
             total_overnights: overnightCount,
             auto_pay: autoPay

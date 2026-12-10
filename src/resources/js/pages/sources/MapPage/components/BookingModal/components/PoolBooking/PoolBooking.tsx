@@ -234,11 +234,16 @@ export const PoolBooking: React.FC<PoolBookingProps> = ({
         const endDate = new Date(selectedDate);
         endDate.setHours(endHour, 0, 0, 0);
 
+        const formatLocalDate = (date: Date) => {
+            const pad = (num: number) => num.toString().padStart(2, '0');
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+        };
+
         const formData: IBookingFormData = {
             building_id: building.id,
             seat_ids: selectedSeats,
-            booking_date: startDate.toISOString(),
-            booking_end_date: endDate.toISOString(),
+            booking_date: formatLocalDate(startDate),
+            booking_end_date: formatLocalDate(endDate),
             include_overnight: false,
             auto_pay: autoPay
         };

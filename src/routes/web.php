@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\BookingController;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\TransactionController;
@@ -28,19 +29,35 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::prefix('balance')->group(function () {
+        Route::get('/', [PaymentController::class, 'index'])->name('balance.index');
         Route::post('/topup', [PaymentController::class, 'topup'])->name('balance.topup');
     });
 
-    Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
+    Route::prefix('transactions')->group(function () {
+        Route::get('/', [TransactionController::class, 'index'])->name('transactions.index');
+    });
+
+    Route::prefix('bookings')->group(function () {
+        Route::post('/', [BookingController::class, 'store'])->name('bookings.store');
+        Route::post('/{booking}/pay', [BookingController::class, 'pay'])->name('bookings.pay');
+    });
 
     Route::get('/map', [MapController::class, 'index'])->name('map');
 
     Route::prefix('buildings')->group(function () {
         Route::post('/', [MapController::class, 'store'])->name('buildings.store');
         Route::put('/{building}', [MapController::class, 'update'])->name('buildings.update');
-        Route::delete('/{building}', [MapController::class, 'destroy'])->name('buildings.destroy');
         Route::patch('/{building}/position', [MapController::class, 'updatePosition'])->name('buildings.position.update');
+        Route::delete('/{building}', [MapController::class, 'destroy'])->name('buildings.destroy');
+        Route::get('/{building}/occupied-cottage-periods', [MapController::class, 'getOccupiedPeriods'])->name('buildings.occupied');
     });
+
+    // ДОБАВЛЕННЫЙ РОУТ ДЛЯ БАЛАНСА (который ждет фронтенд)
+    Route::get('/profile/balance', function () {
+        return response()->json([
+            'balance' => auth()->user()->balance,
+        ]);
+    })->name('profile.balance');
 });
 
 Route::middleware(['auth', 'verified', 'throttle:60,1'])->group(function () {
