@@ -22,11 +22,12 @@ class BookingController extends Controller
                 'booking_end_date' => 'required|date|after:booking_date',
                 'include_overnight' => 'boolean',
                 'total_overnights' => 'integer|min:0',
+                'auto_pay' => 'boolean',
             ]);
 
             $user = Auth::user();
             if (! $user) {
-                return response()->json(['error' => 'Пользователь не аутентифицирован'], 401);
+                return back()->withErrors(['error' => 'Пользователь не аутентифицирован']);
             }
 
             $bookings = [];
@@ -101,40 +102,53 @@ class BookingController extends Controller
                         'original_price' => $finalPrice,
                         'discount_amount' => 0,
                         'total_price' => $finalPrice,
-                        'status' => 'active',
-                        'payment_status' => 'pending',
+                        'status' => Booking::STATUS_ACTIVE,
+                        'payment_status' => Booking::PAYMENT_PENDING,
                     ]);
 
                     $bookings[] = $booking;
                     $totalAmount += $finalPrice;
                 }
+
+                if (! empty($validated['auto_pay']) && count($bookings) > 0) {
+                    if (! $user->hasSufficientBalance($totalAmount)) {
+                        throw new \Exception('Недостаточно средств на балансе для автоматической оплаты');
+                    }
+
+                    foreach ($bookings as $booking) {
+                        $booking->pay('Автоматическая оплата при бронировании');
+                    }
+                }
             });
 
             if (count($failedSeats) > 0) {
-                return response()->json([
-                    'error' => 'Некоторые места уже заняты',
-                    'failed_seats' => $failedSeats,
-                    'successful_bookings' => $bookings,
-                ], 400);
+                return back()->withErrors(['error' => 'Некоторые места уже заняты']);
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => count($bookings) > 1 ? 'Бронирования созданы' : 'Бронирование создано',
-                'bookings' => $bookings,
-                'total_amount' => $totalAmount,
-            ]);
+            return redirect()->back()->with('success', 'Бронирование успешно создано!');
 
         } catch (ValidationException $e) {
-            return response()->json([
-                'error' => 'Ошибка валидации',
-                'errors' => $e->errors(),
-            ], 422);
+            throw $e;
         } catch (\Exception $e) {
-            return response()->json([
-                'error' => 'Ошибка бронирования: '.$e->getMessage(),
-                'trace' => config('app.debug') ? $e->getTraceAsString() : null,
-            ], 500);
+            return back()->withErrors(['error' => 'Ошибка бронирования: '.$e->getMessage()]);
+        }
+    }
+
+    public function pay(Booking $booking, Request $request)
+    {
+        if ($booking->user_id !== Auth::id()) {
+            abort(403, 'Недостаточно прав для оплаты этой брони');
+        }
+
+        try {
+            $description = $request->input('description', 'Оплата через баланс');
+
+            $booking->pay($description);
+
+            return back()->with('success', 'Бронь успешно оплачена!');
+
+        } catch (\Exception $e) {
+            return back()->withErrors(['error' => 'Ошибка оплаты: '.$e->getMessage()]);
         }
     }
 }
