@@ -83,47 +83,173 @@ class Booking extends Model
         return $this->belongsTo(Seat::class);
     }
 
-    public function offer()
-    {
-        return $this->belongsTo(Offer::class);
-    }
-
     public function transactions()
     {
         return $this->hasMany(Transaction::class);
     }
 
+    public function getGroup()
+    {
+        $group = self::where('user_id', $this->user_id)
+            ->where('building_id', $this->building_id)
+            ->where('booking_date', $this->booking_date)
+            ->where('booking_end_date', $this->booking_end_date)
+            ->where('created_at', $this->created_at)
+            ->get();
+
+        return $group->isEmpty() ? collect([$this]) : $group;
+    }
+
+    public function canBeCancelled()
+    {
+        if ($this->status !== self::STATUS_ACTIVE) {
+            return false;
+        }
+
+        $deadline = $this->refund_deadline ?? Carbon::parse($this->booking_date)->subHours(24);
+
+        return now()->lte($deadline);
+    }
+
+    public function cancel($reason = null)
+    {
+        DB::transaction(function () use ($reason) {
+            if (! $this->canBeCancelled()) {
+                throw new \Exception('Отменить бронь можно не позднее чем за 24 часа до её начала');
+            }
+
+            $group = self::where('user_id', $this->user_id)
+                ->where('building_id', $this->building_id)
+                ->where('booking_date', $this->booking_date)
+                ->where('booking_end_date', $this->booking_end_date)
+                ->where('created_at', $this->created_at)
+                ->where('status', self::STATUS_ACTIVE)
+                ->get();
+
+            if ($group->isEmpty()) {
+                $group = collect([$this]);
+            }
+
+            $wasPaid = $this->payment_status === self::PAYMENT_PAID;
+            $wasRefundable = $wasPaid && $this->is_refundable;
+
+            foreach ($group as $item) {
+                $item->update([
+                    'status' => self::STATUS_CANCELLED,
+                    'cancellation_reason' => $reason,
+                    'cancelled_at' => now(),
+                ]);
+            }
+
+            if ($wasPaid && $wasRefundable) {
+                $totalPaid = $group->sum('amount_paid');
+
+                if ($totalPaid > 0) {
+                    $first = $group->first();
+
+                    $this->user->addRefund(
+                        $totalPaid,
+                        "Возврат за отмену брони #{$first->id}: {$reason}",
+                        [
+                            'booking_id' => $first->id,
+                            'booking_ids' => $group->pluck('id')->all(),
+                            'booking_date' => $this->booking_date->format('Y-m-d'),
+                            'building_name' => $this->building->name ?? 'Неизвестно',
+                            'seat_name' => $this->seat->name ?? 'Неизвестно',
+                            'refund_reason' => $reason,
+                            'original_amount' => $totalPaid,
+                            'refund_percentage' => 100,
+                        ]
+                    );
+
+                    foreach ($group as $item) {
+                        $item->update([
+                            'payment_status' => self::PAYMENT_REFUNDED,
+                            'refund_amount' => $item->amount_paid,
+                            'refunded_at' => now(),
+                            'is_refundable' => false,
+                        ]);
+                    }
+                }
+            }
+        });
+
+        $this->refresh();
+
+        return $this;
+    }
+
     public function pay($description = null)
     {
         DB::transaction(function () use ($description) {
-            if (! $this->user->hasSufficientBalance($this->total_price)) {
+            $group = self::where('user_id', $this->user_id)
+                ->where('building_id', $this->building_id)
+                ->where('booking_date', $this->booking_date)
+                ->where('booking_end_date', $this->booking_end_date)
+                ->where('created_at', $this->created_at)
+                ->where('status', self::STATUS_ACTIVE)
+                ->where('payment_status', self::PAYMENT_PENDING)
+                ->get();
+
+            if ($group->isEmpty()) {
+                if ($this->payment_status === self::PAYMENT_PAID) {
+                    throw new \Exception('Бронь уже оплачена');
+                }
+                $group = collect([$this]);
+            }
+
+            $total = $group->sum('total_price');
+
+            if (! $this->user->hasSufficientBalance($total)) {
                 throw new \Exception('Недостаточно средств на балансе для оплаты брони');
             }
 
+            $first = $group->first();
+
             $this->user->makePayment(
-                $this->total_price,
-                $description ?: 'Оплата брони #'.$this->id,
+                $total,
+                $description ?: 'Оплата брони #'.$first->id,
                 [
-                    'booking_id' => $this->id,
+                    'booking_id' => $first->id,
+                    'booking_ids' => $group->pluck('id')->all(),
                     'booking_date' => $this->booking_date->format('Y-m-d'),
                     'building_name' => $this->building->name ?? 'Неизвестно',
                     'seat_name' => $this->seat->name ?? 'Неизвестно',
-                    'original_price' => $this->original_price,
-                    'discount_amount' => $this->discount_amount,
-                    'offer_id' => $this->offer_id,
-                    'total_price' => $this->total_price,
+                    'original_price' => $group->sum('original_price'),
+                    'discount_amount' => $group->sum('discount_amount'),
+                    'total_price' => $total,
                 ]
             );
 
-            $this->update([
-                'payment_status' => self::PAYMENT_PAID,
-                'amount_paid' => $this->total_price,
-                'paid_at' => now(),
-                'is_refundable' => true,
-                'refund_deadline' => Carbon::parse($this->booking_date)->subHours(24),
-            ]);
+            foreach ($group as $item) {
+                $item->update([
+                    'payment_status' => self::PAYMENT_PAID,
+                    'amount_paid' => $item->total_price,
+                    'paid_at' => now(),
+                    'is_refundable' => true,
+                    'refund_deadline' => Carbon::parse($item->booking_date)->subHours(24),
+                ]);
+            }
         });
 
+        $this->refresh();
+
         return $this;
+    }
+
+    public function isRefundable()
+    {
+        return $this->is_refundable
+            && $this->payment_status === self::PAYMENT_PAID
+            && $this->canBeCancelled();
+    }
+
+    public function calculateRefundAmount()
+    {
+        if (! $this->isRefundable()) {
+            return 0;
+        }
+
+        return $this->amount_paid;
     }
 }

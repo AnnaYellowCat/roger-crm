@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -38,7 +39,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::prefix('bookings')->group(function () {
+        Route::get('/', [BookingController::class, 'index'])->name('bookings.index');
         Route::post('/', [BookingController::class, 'store'])->name('bookings.store');
+        Route::delete('/{booking}', [BookingController::class, 'destroy'])->name('bookings.destroy');
         Route::post('/{booking}/pay', [BookingController::class, 'pay'])->name('bookings.pay');
     });
 
@@ -52,7 +55,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/{building}/occupied-cottage-periods', [MapController::class, 'getOccupiedPeriods'])->name('buildings.occupied');
     });
 
-    // ДОБАВЛЕННЫЙ РОУТ ДЛЯ БАЛАНСА (который ждет фронтенд)
+    Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
+
     Route::get('/profile/balance', function () {
         return response()->json([
             'balance' => auth()->user()->balance,
