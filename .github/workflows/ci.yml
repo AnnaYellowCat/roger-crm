@@ -62,9 +62,9 @@ jobs:
       - name: 4. Build Docker Image
         working-directory: .
         run: |
-          if [ -f "Dockerfile" ]; then
+          if [ -f "src/Dockerfile" ]; then
             echo "Dockerfile найден. Начинаем сборку..."
-            docker build -t roger-crm-app:test -f Dockerfile .
+            docker build -t roger-crm-app:test -f src/Dockerfile src
           else
             echo "Dockerfile не найден. Падаем."
             exit 1
