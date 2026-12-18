@@ -60,10 +60,12 @@ jobs:
         run: php artisan test
 
       - name: 4. Build Docker Image
+        working-directory: .
         run: |
-          if [ -f "../Dockerfile" ]; then
+          if [ -f "Dockerfile" ]; then
             echo "Dockerfile найден. Начинаем сборку..."
-            docker build -t roger-crm-app:test -f ../Dockerfile ..
+            docker build -t roger-crm-app:test -f Dockerfile .
           else
-            echo "Dockerfile пока не создан. Пропускаем сборку."
+            echo "Dockerfile не найден. Падаем."
+            exit 1
           fi
