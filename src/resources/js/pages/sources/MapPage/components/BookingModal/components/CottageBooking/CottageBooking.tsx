@@ -32,7 +32,7 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
     const [loadingBalance, setLoadingBalance] = useState<boolean>(false);
     const [balanceError, setBalanceError] = useState<string>('');
     const [occupiedPeriods, setOccupiedPeriods] = useState<IOccupiedPeriod[]>([]);
-    const [loadingOccupiedPeriods, setLoadingOccupiedPeriods] = useState<boolean>(true);
+    const [loadingOccupiedPeriods, setLoadingOccupiedPeriods] = useState<boolean>(false);
     const [occupiedPeriodsError, setOccupiedPeriodsError] = useState<string>('');
     const [relevantOccupiedPeriods, setRelevantOccupiedPeriods] = useState<IOccupiedPeriod[]>([]);
 
@@ -72,7 +72,7 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
 
         if (!startDate || !endDate) {
             return { dayHours: 0, overnightCount: 0, totalDays: 0, totalHours: 0, dayCost: 0, overnightCost: 0, totalCost: 0 };
-        };
+        }
 
         const startDateTime = new Date(startDate);
         startDateTime.setHours(startTime, 0, 0, 0);
@@ -82,7 +82,7 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
 
         if (startDateTime >= endDateTime) {
             return { dayHours: 0, overnightCount: 0, totalDays: 0, totalHours: 0, dayCost: 0, overnightCost: 0, totalCost: 0 };
-        };
+        }
 
         let dayHours = 0;
         let overnightCount = 0;
@@ -90,23 +90,18 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
         const pricePerHour = building.price_per_hour ?? 0;
         const pricePerNight = building.price_per_night ?? 0;
 
-        // Для расчета ночевок, считаем полночь между датами
         const currentMidnight = new Date(startDate);
         currentMidnight.setHours(0, 0, 0, 0);
-        currentMidnight.setDate(currentMidnight.getDate() + 1); // Полночь следующего дня
+        currentMidnight.setDate(currentMidnight.getDate() + 1);
 
         const endMidnight = new Date(endDate);
         endMidnight.setHours(0, 0, 0, 0);
 
-        // Считаем ночевки (каждая полночь между началом и концом)
         while (currentMidnight <= endMidnight) {
-            // Если бронь захватывает эту полночь
             if (currentMidnight > startDateTime && currentMidnight < endDateTime) overnightCount++;
             currentMidnight.setDate(currentMidnight.getDate() + 1);
         }
 
-        // Рассчитываем дневные часы
-        // Идем по каждому часу в промежутке
         const currentHour = new Date(startDateTime);
         const endHour = new Date(endDateTime);
 
@@ -116,7 +111,6 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
             currentHour.setHours(currentHour.getHours() + 1);
         }
 
-        // Расчет стоимости
         const dayCost = dayHours * pricePerHour * building.capacity;
         const overnightCost = overnightCount * pricePerNight * building.capacity;
         const totalCost = dayCost + overnightCost;
@@ -127,7 +121,6 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
         return { dayHours, overnightCount, totalDays, totalHours, dayCost, overnightCost, totalCost };
     }, [dateRange, building]);
 
-    // Валидация при изменении дат
     useEffect(() => {
         const { startDate, endDate, startTime, endTime } = dateRange;
 
@@ -136,27 +129,23 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
             return;
         }
 
-        // Создаем полные даты с временем
         const startDateTime = new Date(startDate);
         startDateTime.setHours(startTime, 0, 0, 0);
 
         const endDateTime = new Date(endDate);
         endDateTime.setHours(endTime, 0, 0, 0);
 
-        // Проверяем, что начало раньше конца
         if (startDateTime >= endDateTime) {
             setValidationError('Дата и время окончания должны быть позже даты и времени начала');
             return;
         }
 
-        // Минимальное бронирование - 2 часа
         const durationHours = (endDateTime.getTime() - startDateTime.getTime()) / (1000 * 60 * 60);
         if (durationHours < 2) {
             setValidationError('Минимальное время бронирования - 2 часа');
             return;
         }
 
-        // Максимальное бронирование - 30 дней
         if (durationHours > 30 * 24) {
             setValidationError('Максимальное время бронирование - 30 дней');
             return;
@@ -165,7 +154,6 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
         setValidationError('');
     }, [dateRange]);
 
-    // Проверка баланса при изменении дат или автооплаты
     useEffect(() => {
         const { totalCost } = calculateBookingDetails();
         if (autoPay && userBalance.balance < totalCost) {
@@ -195,27 +183,9 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
     };
 
     const fetchOccupiedPeriodsForMonth = async () => {
-        try {
-            setLoadingOccupiedPeriods(true);
-            setOccupiedPeriodsError('');
-
-            const currentMonth = new Date().getMonth() + 1;
-            const currentYear = new Date().getFullYear();
-
-            // const response = await fetch(`/buildings/${building.id}/occupied-cottage-periods?month=${currentMonth}&year=${currentYear}`);
-
-            // if (response.ok) {
-            //     const data: IOccupiedPeriodsData = await response.json();
-            //     setOccupiedPeriods(data.occupied_periods || []);
-            // } else {
-            //     setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
-            // }
-        } catch (error) {
-            console.error('Ошибка загрузки занятых периодов:', error);
-            setOccupiedPeriodsError('Ошибка при загрузке занятых периодов');
-        } finally {
-            setLoadingOccupiedPeriods(false);
-        }
+        setOccupiedPeriods([]);
+        setOccupiedPeriodsError('');
+        setLoadingOccupiedPeriods(false);
     };
 
     const isTimeSlotOccupied = (date: Date, hour: number): boolean => {
@@ -245,7 +215,6 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
         });
     };
 
-    // Проверяем, занята ли часть дня
     const isDayPartiallyOccupied = (date: Date): boolean => {
         const dayStart = new Date(date);
         dayStart.setHours(0, 0, 0, 0);
@@ -253,7 +222,6 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
         const dayEnd = new Date(date);
         dayEnd.setHours(23, 59, 59, 999);
 
-        // Проверяем, есть ли бронирование, которое частично занимает этот день
         return occupiedPeriods.some(period => {
             const periodStart = new Date(period.start);
             const periodEnd = new Date(period.end);
@@ -322,12 +290,16 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
             return `${date.getDate().toString().padStart(2, '0')}.${(date.getMonth() + 1).toString().padStart(2, '0')}.${date.getFullYear()}`;
         };
 
-        // Если даты отличаются, показываем обе даты
         if (start.toDateString() !== end.toDateString()) {
             return `${formatDate(start)} ${formatTime(start)} - ${formatDate(end)} ${formatTime(end)}`;
         }
 
         return `${formatDate(start)} ${formatTime(start)}-${formatTime(end)}`;
+    };
+
+    const formatLocalDate = (date: Date) => {
+        const pad = (num: number) => num.toString().padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -341,20 +313,17 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
         const { startDate, endDate, startTime, endTime } = dateRange;
         if (!startDate || !endDate) return;
 
-        // Создаем даты с временем
         const startDateTime = new Date(startDate);
         startDateTime.setHours(startTime, 0, 0, 0);
 
         const endDateTime = new Date(endDate);
         endDateTime.setHours(endTime, 0, 0, 0);
 
-        // Проверяем пересечение с занятыми периодами
         if (relevantOccupiedPeriods.length > 0) {
             alert('Выбранный период пересекается с существующими бронированиями. Пожалуйста, выберите другое время.');
             return;
         }
 
-        // Получаем все места коттеджа
         const seatIds = building.seats?.map(seat => seat.id) || [];
 
         if (seatIds.length === 0) {
@@ -363,11 +332,6 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
         }
 
         const { totalCost, overnightCount } = calculateBookingDetails();
-
-        const formatLocalDate = (date: Date) => {
-            const pad = (num: number) => num.toString().padStart(2, '0');
-            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-        };
 
         if (autoPay && userBalance.balance < totalCost) {
             if (!window.confirm(`На вашем балансе недостаточно средств (${userBalance.formatted}). Вы можете создать бронь без оплаты сейчас и оплатить позже. Продолжить?`)) {
@@ -433,7 +397,7 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
                                         dateFormat="dd.MM.yyyy"
                                         inline
                                         dayClassName={getDayClassName}
-                                        filterDate={(date) => {return !isDateOccupied(date);}}
+                                        filterDate={(date) => { return !isDateOccupied(date); }}
                                     />
                                 </StyledDatePicker>
                                 <TimeSelection>
@@ -470,7 +434,7 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
                                         dateFormat="dd.MM.yyyy"
                                         inline
                                         dayClassName={getDayClassName}
-                                        filterDate={(date) => {return !isDateOccupied(date);}}
+                                        filterDate={(date) => { return !isDateOccupied(date); }}
                                     />
                                 </StyledDatePicker>
                                 <TimeSelection>

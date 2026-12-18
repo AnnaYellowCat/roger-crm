@@ -114,6 +114,26 @@ class User extends Authenticatable
         );
     }
 
+    public function addCompensation($amount, $description = null, $metadata = [])
+    {
+        return $this->changeBalance(
+            abs($amount),
+            $description,
+            Transaction::TYPE_COMPENSATION,
+            $metadata
+        );
+    }
+
+    public function addRefund($amount, $description = null, $metadata = [])
+    {
+        return $this->changeBalance(
+            abs($amount),
+            $description,
+            Transaction::TYPE_REFUND,
+            $metadata
+        );
+    }
+
     public function makePayment($amount, $description = null, $metadata = [])
     {
         return $this->changeBalance(

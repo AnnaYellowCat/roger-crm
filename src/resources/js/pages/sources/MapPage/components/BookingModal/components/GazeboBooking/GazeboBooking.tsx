@@ -68,29 +68,9 @@ export const GazeboBooking: React.FC<GazeboBookingProps> = ({
     };
 
     const fetchOccupiedPeriodsForDate = async () => {
-        try {
-            setLoadingOccupiedPeriods(true);
-            setOccupiedPeriodsError('');
-
-            const formattedDate = selectedDate.toISOString().split('T')[0];
-            const response = await fetch(`/buildings/${building.id}/occupied-gazebo-periods?date=${formattedDate}`);
-
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    console.log("data.occupied_periods", JSON.stringify(data.occupied_periods, null, 2));
-                    setOccupiedPeriods(data.occupied_periods || []);
-                } else {
-                    setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
-                };
-            } else {
-                setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
-            };
-        } catch (error) {
-            console.error('Ошибка обновления занятых периодов:', error);
-        } finally {
-            setLoadingOccupiedPeriods(false);
-        }
+        setOccupiedPeriods([]);
+        setOccupiedPeriodsError('');
+        setLoadingOccupiedPeriods(false);
     };
 
     const isGazeboOccupied = (): { occupied: boolean; periods: IOccupiedPeriod[] } => {

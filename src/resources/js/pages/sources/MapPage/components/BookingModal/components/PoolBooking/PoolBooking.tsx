@@ -68,28 +68,9 @@ export const PoolBooking: React.FC<PoolBookingProps> = ({
     };
 
     const fetchOccupiedPeriodsForDate = async () => {
-        try {
-            setLoadingOccupiedPeriods(true);
-            setOccupiedPeriodsError('');
-
-            const formattedDate = selectedDate.toISOString().split('T')[0];
-            const response = await fetch(`/buildings/${building.id}/occupied-pool-periods?date=${formattedDate}`);
-
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    setOccupiedPeriods(data.occupied_periods || []);
-                } else {
-                    setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
-                };
-            } else {
-                setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
-            };
-        } catch (error) {
-            console.error('Ошибка обновления занятых периодов:', error);
-        } finally {
-            setLoadingOccupiedPeriods(false);
-        }
+        setOccupiedPeriods([]);
+        setOccupiedPeriodsError('');
+        setLoadingOccupiedPeriods(false);
     };
 
     const isSeatOccupied = (seatId: number): { occupied: boolean; periods: IOccupiedPeriod[] } => {
@@ -116,7 +97,6 @@ export const PoolBooking: React.FC<PoolBookingProps> = ({
 
         return { occupied: isOccupied, periods: conflictingPeriods };
     };
-
 
     const getFormattedPeriodTime = (period: IOccupiedPeriod): string => {
         const start = new Date(period.start);
@@ -357,7 +337,7 @@ export const PoolBooking: React.FC<PoolBookingProps> = ({
                             <>
                                 <SeatsInfo>
                                     Доступно: {
-                                        building.seats.filter(seat => 
+                                        building.seats.filter(seat =>
                                             !seat.is_booked && seat.is_available && isSeatSelectable(seat.id)
                                         ).length
                                     } из {building.seats.length}
