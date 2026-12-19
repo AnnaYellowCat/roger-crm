@@ -116,20 +116,4 @@ class MapController extends Controller
 
         return redirect()->back();
     }
-
-    public function getOccupiedPeriods(Request $request, Building $building)
-    {
-        $bookings = Booking::where('building_id', $building->id)
-            ->where('status', 'active')
-            ->get()
-            ->map(function ($booking) {
-                return [
-                    'id' => $booking->id,
-                    'start' => $booking->booking_date,
-                    'end' => $booking->booking_end_date ?? $booking->booking_date,
-                ];
-            });
-
-        return response()->json(['occupied_periods' => $bookings]);
-    }
 }

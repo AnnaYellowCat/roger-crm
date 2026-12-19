@@ -83,6 +83,11 @@ class Booking extends Model
         return $this->belongsTo(Seat::class);
     }
 
+    public function seats()
+    {
+        return $this->belongsToMany(Seat::class, 'booking_seat')->withTimestamps();
+    }
+
     public function transactions()
     {
         return $this->hasMany(Transaction::class);

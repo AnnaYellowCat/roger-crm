@@ -8,6 +8,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
 Route::get('/', function () {
@@ -52,22 +53,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/{building}', [MapController::class, 'update'])->name('buildings.update');
         Route::patch('/{building}/position', [MapController::class, 'updatePosition'])->name('buildings.position.update');
         Route::delete('/{building}', [MapController::class, 'destroy'])->name('buildings.destroy');
-        Route::get('/{building}/occupied-cottage-periods', [MapController::class, 'getOccupiedPeriods'])->name('buildings.occupied');
+        Route::get('/{building}/occupied-cottage-periods', [BookingController::class, 'getOccupiedCottagePeriods'])->name('buildings.occupied-cottage-periods');
+        Route::get('/{building}/occupied-gazebo-periods', [BookingController::class, 'getOccupiedGazeboPeriods'])->name('buildings.occupied-gazebo-periods');
+        Route::get('/{building}/occupied-pool-periods', [BookingController::class, 'getOccupiedPoolPeriods'])->name('buildings.occupied-pool-periods');
     });
 
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
 
     Route::get('/profile/balance', function () {
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+
         return response()->json([
-            'balance' => auth()->user()->balance,
+            'balance' => $user?->balance,
         ]);
     })->name('profile.balance');
 });
 
 Route::middleware(['auth', 'verified', 'throttle:60,1'])->group(function () {
     Route::get('/api/user/balance', function () {
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+
         return response()->json([
-            'balance' => auth()->user()->balance,
+            'balance' => $user?->balance,
         ]);
     })->name('api.user.balance');
 });

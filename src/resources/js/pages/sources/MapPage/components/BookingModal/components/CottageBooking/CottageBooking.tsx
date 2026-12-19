@@ -183,9 +183,27 @@ export const CottageBooking: React.FC<CottageBookingProps> = ({
     };
 
     const fetchOccupiedPeriodsForMonth = async () => {
-        setOccupiedPeriods([]);
-        setOccupiedPeriodsError('');
-        setLoadingOccupiedPeriods(false);
+        try {
+            setLoadingOccupiedPeriods(true);
+            setOccupiedPeriodsError('');
+
+            const currentMonth = new Date().getMonth() + 1;
+            const currentYear = new Date().getFullYear();
+
+            const response = await fetch(`/buildings/${building.id}/occupied-cottage-periods?month=${currentMonth}&year=${currentYear}`);
+
+            if (response.ok) {
+                const data: IOccupiedPeriodsData = await response.json();
+                setOccupiedPeriods(data.occupied_periods || []);
+            } else {
+                setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
+            }
+        } catch (error) {
+            console.error('Ошибка загрузки занятых периодов:', error);
+            setOccupiedPeriodsError('Ошибка при загрузке занятых периодов');
+        } finally {
+            setLoadingOccupiedPeriods(false);
+        }
     };
 
     const isTimeSlotOccupied = (date: Date, hour: number): boolean => {
