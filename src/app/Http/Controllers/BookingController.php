@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\BookingCancellationReasons;
 use App\Enums\BookingStatus;
+use App\Enums\PaymentStatus;
 use App\Models\Booking;
 use App\Models\Building;
 use App\Models\Seat;
@@ -111,13 +112,16 @@ class BookingController extends Controller
                 $batchTime = now();
 
                 foreach ($validated['seat_ids'] as $seatId) {
+                    // Лочим само место — это сериализует гонку двух транзакций на одно место
                     $seat = Seat::with('building')->where('id', $seatId)->lockForUpdate()->first();
                     if (! $seat) {
                         throw new Exception('Место не найдено');
                     }
 
-                    $existingBooking = Booking::where('seat_id', $seatId)
-                        ->where('status', 'active')
+                    // Проверяем занятость через pivot booking_seat, а не по старому seat_id
+                    $existingBooking = Booking::where('building_id', $seat->building_id)
+                        ->where('status', BookingStatus::ACTIVE)
+                        ->whereHas('seats', fn ($q) => $q->where('seats.id', $seatId))
                         ->where(function ($query) use ($validated) {
                             $query->whereBetween('booking_date', [$validated['booking_date'], $validated['booking_end_date']])
                                 ->orWhereBetween('booking_end_date', [$validated['booking_date'], $validated['booking_end_date']])
@@ -130,7 +134,7 @@ class BookingController extends Controller
                         ->first();
 
                     if ($existingBooking) {
-                        throw new Exception('Некоторые места уже заняты на выбранное время');
+                        throw new Exception('Место уже занято на выбранное время. Выберите другое время или место.');
                     }
 
                     $start = Carbon::parse($validated['booking_date']);
@@ -167,15 +171,23 @@ class BookingController extends Controller
                     $booking = Booking::create([
                         'user_id' => $user->id,
                         'building_id' => $seat->building_id,
-                        'seat_id' => $seatId,
+                        'offer_id' => $validated['offer_id'] ?? null,
+                        'seat_ids' => [$seatId],
+                        'seat_count' => 1,
                         'booking_date' => $validated['booking_date'],
                         'booking_end_date' => $validated['booking_end_date'],
+                        'include_overnight' => $overnightCount > 0,
+                        'total_day_hours' => $dayHours,
+                        'total_overnights' => $overnightCount,
                         'original_price' => $finalPrice,
                         'discount_amount' => 0,
                         'total_price' => $finalPrice,
-                        'status' => Booking::STATUS_ACTIVE,
-                        'payment_status' => Booking::PAYMENT_PENDING,
+                        'status' => BookingStatus::ACTIVE,
+                        'payment_status' => PaymentStatus::PENDING,
                     ]);
+
+                    // Привязываем место в pivot booking_seat
+                    $booking->seats()->attach($seatId);
 
                     $bookings[] = $booking;
                     $totalAmount += $finalPrice;
@@ -214,7 +226,7 @@ class BookingController extends Controller
 
                     foreach ($bookings as $booking) {
                         $booking->update([
-                            'payment_status' => Booking::PAYMENT_PAID,
+                            'payment_status' => PaymentStatus::PAID,
                             'amount_paid' => $booking->total_price,
                             'paid_at' => now(),
                             'is_refundable' => true,

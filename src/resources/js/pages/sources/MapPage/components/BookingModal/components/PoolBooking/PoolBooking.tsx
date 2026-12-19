@@ -68,9 +68,28 @@ export const PoolBooking: React.FC<PoolBookingProps> = ({
     };
 
     const fetchOccupiedPeriodsForDate = async () => {
-        setOccupiedPeriods([]);
-        setOccupiedPeriodsError('');
-        setLoadingOccupiedPeriods(false);
+        try {
+            setLoadingOccupiedPeriods(true);
+            setOccupiedPeriodsError('');
+
+            const formattedDate = selectedDate.toISOString().split('T')[0];
+            const response = await fetch(`/buildings/${building.id}/occupied-pool-periods?date=${formattedDate}`);
+
+            if (response.ok) {
+                const data = await response.json();
+                if (data.success) {
+                    setOccupiedPeriods(data.occupied_periods || []);
+                } else {
+                    setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
+                };
+            } else {
+                setOccupiedPeriodsError('Не удалось загрузить информацию о занятых периодах');
+            };
+        } catch (error) {
+            console.error('Ошибка обновления занятых периодов:', error);
+        } finally {
+            setLoadingOccupiedPeriods(false);
+        }
     };
 
     const isSeatOccupied = (seatId: number): { occupied: boolean; periods: IOccupiedPeriod[] } => {
