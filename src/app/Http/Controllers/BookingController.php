@@ -3,23 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BookingCancellationReasons;
+use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Building;
-use App\Enums\BookingStatus;
 use App\Models\Seat;
+use App\Models\User;
 use Carbon\Carbon;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
-use Exception;
 
 class BookingController extends Controller
 {
     public function index()
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = Auth::user();
 
         $raw = $user->bookings()
@@ -97,7 +98,7 @@ class BookingController extends Controller
                 'auto_pay' => 'boolean',
             ]);
 
-            /** @var \App\Models\User $user */
+            /** @var User $user */
             $user = Auth::user();
             if (! $user) {
                 return back()->withErrors(['error' => 'Пользователь не аутентифицирован']);
@@ -112,7 +113,7 @@ class BookingController extends Controller
                 foreach ($validated['seat_ids'] as $seatId) {
                     $seat = Seat::with('building')->where('id', $seatId)->lockForUpdate()->first();
                     if (! $seat) {
-                        throw new \Exception('Место не найдено');
+                        throw new Exception('Место не найдено');
                     }
 
                     $existingBooking = Booking::where('seat_id', $seatId)
@@ -129,7 +130,7 @@ class BookingController extends Controller
                         ->first();
 
                     if ($existingBooking) {
-                        throw new \Exception('Некоторые места уже заняты на выбранное время');
+                        throw new Exception('Некоторые места уже заняты на выбранное время');
                     }
 
                     $start = Carbon::parse($validated['booking_date']);
@@ -194,7 +195,7 @@ class BookingController extends Controller
 
                 if (! empty($validated['auto_pay']) && count($bookings) > 0) {
                     if (! $user->hasSufficientBalance($totalAmount)) {
-                        throw new \Exception('Недостаточно средств на балансе для автоматической оплаты');
+                        throw new Exception('Недостаточно средств на балансе для автоматической оплаты');
                     }
 
                     $first = $bookings[0];
@@ -226,7 +227,7 @@ class BookingController extends Controller
             return redirect()->back()->with('success', 'Бронирование успешно создано!');
         } catch (ValidationException $e) {
             throw $e;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -264,7 +265,7 @@ class BookingController extends Controller
             }
 
             return back()->with('success', $message);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return back()->with('error', 'Ошибка отмены: '.$e->getMessage());
         }
     }
@@ -281,7 +282,7 @@ class BookingController extends Controller
             $booking->pay($description);
 
             return back()->with('success', 'Бронь успешно оплачена!');
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return back()->withErrors(['error' => 'Ошибка оплаты: '.$e->getMessage()]);
         }
     }
@@ -303,18 +304,18 @@ class BookingController extends Controller
                 $startDate = Carbon::create($year, $month, 1)->startOfMonth();
                 $endDate = Carbon::create($year, $month, 1)->endOfMonth();
 
-                $query->where(function($q) use ($startDate, $endDate) {
+                $query->where(function ($q) use ($startDate, $endDate) {
                     $q->whereBetween('booking_date', [$startDate, $endDate])
-                    ->orWhereBetween('booking_end_date', [$startDate, $endDate])
-                    ->orWhere(function($inner) use ($startDate, $endDate) {
-                        $inner->where('booking_date', '<', $startDate)->where('booking_end_date', '>', $endDate);
-                    });
+                        ->orWhereBetween('booking_end_date', [$startDate, $endDate])
+                        ->orWhere(function ($inner) use ($startDate, $endDate) {
+                            $inner->where('booking_date', '<', $startDate)->where('booking_end_date', '>', $endDate);
+                        });
                 });
             }
 
             $bookings = $query->get();
 
-            $occupiedPeriods = $bookings->map(function($booking) {
+            $occupiedPeriods = $bookings->map(function ($booking) {
                 return [
                     'id' => $booking->id,
                     'start' => $booking->booking_date->toISOString(),
@@ -335,14 +336,14 @@ class BookingController extends Controller
                     'price_per_night' => $building->price_per_night,
                 ],
                 'total_occupied_periods' => $occupiedPeriods->count(),
-                'success' => true
+                'success' => true,
             ]);
 
         } catch (Exception $e) {
             return response()->json([
                 'error' => 'Internal server error',
                 'message' => $e->getMessage(),
-                'success' => false
+                'success' => false,
             ], 500);
         }
     }
@@ -365,7 +366,7 @@ class BookingController extends Controller
             $allSeats = Seat::where('building_id', $building->id)
                 ->orderBy('name')
                 ->get()
-                ->map(function($seat) use ($date, $bookings) {
+                ->map(function ($seat) use ($date, $bookings) {
                     $hourlyOccupancy = [];
                     for ($hour = 8; $hour <= 23; $hour++) {
                         $hourStart = $date->copy()->setTime($hour, 0, 0);
@@ -400,14 +401,14 @@ class BookingController extends Controller
                         'price' => (float) $seat->price,
                         'description' => $seat->description,
                         'hourly_occupancy' => $hourlyOccupancy,
-                        'is_fully_occupied' => collect($hourlyOccupancy)->every(fn($hour) => $hour['is_occupied']),
-                        'is_partially_occupied' => collect($hourlyOccupancy)->contains(fn($hour) => $hour['is_occupied']),
-                        'occupied_hours' => collect($hourlyOccupancy)->filter(fn($hour) => $hour['is_occupied'])->keys()->values(),
-                        'available_hours' => collect($hourlyOccupancy)->filter(fn($hour) => !$hour['is_occupied'])->keys()->values(),
+                        'is_fully_occupied' => collect($hourlyOccupancy)->every(fn ($hour) => $hour['is_occupied']),
+                        'is_partially_occupied' => collect($hourlyOccupancy)->contains(fn ($hour) => $hour['is_occupied']),
+                        'occupied_hours' => collect($hourlyOccupancy)->filter(fn ($hour) => $hour['is_occupied'])->keys()->values(),
+                        'available_hours' => collect($hourlyOccupancy)->filter(fn ($hour) => ! $hour['is_occupied'])->keys()->values(),
                     ];
                 });
 
-            $occupiedPeriods = $bookings->map(function($booking) {
+            $occupiedPeriods = $bookings->map(function ($booking) {
                 return [
                     'id' => $booking->id,
                     'start' => $booking->booking_date->toISOString(),
@@ -459,7 +460,7 @@ class BookingController extends Controller
             return response()->json([
                 'error' => 'Internal server error',
                 'message' => $e->getMessage(),
-                'success' => false
+                'success' => false,
             ], 500);
         }
     }
@@ -498,8 +499,11 @@ class BookingController extends Controller
                         $bookedSeatsCount = $booking->seats->count();
                         $totalSeatsCount = $allSeats->count();
 
-                        if ($bookedSeatsCount === $totalSeatsCount) $isFullyOccupied = true;
-                        else $isPartiallyOccupied = true;
+                        if ($bookedSeatsCount === $totalSeatsCount) {
+                            $isFullyOccupied = true;
+                        } else {
+                            $isPartiallyOccupied = true;
+                        }
 
                         $bookingIds[] = $booking->id;
                     }
@@ -510,12 +514,12 @@ class BookingController extends Controller
                     'time_range' => sprintf('%02d:00-%02d:00', $hour, $hour + 1),
                     'is_fully_occupied' => $isFullyOccupied,
                     'is_partially_occupied' => $isPartiallyOccupied,
-                    'is_available' => !$isFullyOccupied && !$isPartiallyOccupied,
+                    'is_available' => ! $isFullyOccupied && ! $isPartiallyOccupied,
                     'booking_ids' => $bookingIds,
                 ];
             }
 
-            $occupiedPeriods = $bookings->map(function($booking) use ($allSeats) {
+            $occupiedPeriods = $bookings->map(function ($booking) use ($allSeats) {
                 $bookedSeatsCount = $booking->seats->count();
                 $totalSeatsCount = $allSeats->count();
 
@@ -545,7 +549,7 @@ class BookingController extends Controller
             return response()->json([
                 'error' => 'Internal server error',
                 'message' => $e->getMessage(),
-                'success' => false
+                'success' => false,
             ], 500);
         }
     }

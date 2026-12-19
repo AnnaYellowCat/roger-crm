@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BuildingType;
-use App\Models\Booking;
 use App\Models\Building;
 use Exception;
 use Illuminate\Http\Request;

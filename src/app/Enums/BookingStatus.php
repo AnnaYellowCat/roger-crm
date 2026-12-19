@@ -11,7 +11,7 @@ enum BookingStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PENDING => 'Ожидает',
             self::ACTIVE => 'Активна',
             self::CANCELLED => 'Отменена',
