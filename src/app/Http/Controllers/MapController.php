@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BuildingType;
-use App\Models\Booking;
 use App\Models\Building;
 use Exception;
 use Illuminate\Http\Request;
@@ -115,21 +114,5 @@ class MapController extends Controller
         $building->update($validated);
 
         return redirect()->back();
-    }
-
-    public function getOccupiedPeriods(Request $request, Building $building)
-    {
-        $bookings = Booking::where('building_id', $building->id)
-            ->where('status', 'active')
-            ->get()
-            ->map(function ($booking) {
-                return [
-                    'id' => $booking->id,
-                    'start' => $booking->booking_date,
-                    'end' => $booking->booking_end_date ?? $booking->booking_date,
-                ];
-            });
-
-        return response()->json(['occupied_periods' => $bookings]);
     }
 }

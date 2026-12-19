@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BookingCancellationReasons;
+use App\Enums\BookingStatus;
 use App\Models\Booking;
+use App\Models\Building;
 use App\Models\Seat;
+use App\Models\User;
 use Carbon\Carbon;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +20,7 @@ class BookingController extends Controller
 {
     public function index()
     {
+        /** @var User $user */
         $user = Auth::user();
 
         $raw = $user->bookings()
@@ -93,6 +98,7 @@ class BookingController extends Controller
                 'auto_pay' => 'boolean',
             ]);
 
+            /** @var User $user */
             $user = Auth::user();
             if (! $user) {
                 return back()->withErrors(['error' => 'Пользователь не аутентифицирован']);
@@ -107,7 +113,7 @@ class BookingController extends Controller
                 foreach ($validated['seat_ids'] as $seatId) {
                     $seat = Seat::with('building')->where('id', $seatId)->lockForUpdate()->first();
                     if (! $seat) {
-                        throw new \Exception('Место не найдено');
+                        throw new Exception('Место не найдено');
                     }
 
                     $existingBooking = Booking::where('seat_id', $seatId)
@@ -124,7 +130,7 @@ class BookingController extends Controller
                         ->first();
 
                     if ($existingBooking) {
-                        throw new \Exception('Некоторые места уже заняты на выбранное время');
+                        throw new Exception('Некоторые места уже заняты на выбранное время');
                     }
 
                     $start = Carbon::parse($validated['booking_date']);
@@ -189,7 +195,7 @@ class BookingController extends Controller
 
                 if (! empty($validated['auto_pay']) && count($bookings) > 0) {
                     if (! $user->hasSufficientBalance($totalAmount)) {
-                        throw new \Exception('Недостаточно средств на балансе для автоматической оплаты');
+                        throw new Exception('Недостаточно средств на балансе для автоматической оплаты');
                     }
 
                     $first = $bookings[0];
@@ -221,7 +227,7 @@ class BookingController extends Controller
             return redirect()->back()->with('success', 'Бронирование успешно создано!');
         } catch (ValidationException $e) {
             throw $e;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -259,7 +265,7 @@ class BookingController extends Controller
             }
 
             return back()->with('success', $message);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return back()->with('error', 'Ошибка отмены: '.$e->getMessage());
         }
     }
@@ -276,8 +282,275 @@ class BookingController extends Controller
             $booking->pay($description);
 
             return back()->with('success', 'Бронь успешно оплачена!');
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return back()->withErrors(['error' => 'Ошибка оплаты: '.$e->getMessage()]);
+        }
+    }
+
+    public function getOccupiedCottagePeriods(Request $request, Building $building)
+    {
+        try {
+            $validated = $request->validate([
+                'month' => 'nullable|integer|min:1|max:12',
+                'year' => 'nullable|integer|min:2023|max:2030',
+            ]);
+
+            $month = $validated['month'] ?? null;
+            $year = $validated['year'] ?? null;
+
+            $query = Booking::where('building_id', $building->id)->where('status', 'active')->with('seats');
+
+            if ($month && $year) {
+                $startDate = Carbon::create($year, $month, 1)->startOfMonth();
+                $endDate = Carbon::create($year, $month, 1)->endOfMonth();
+
+                $query->where(function ($q) use ($startDate, $endDate) {
+                    $q->whereBetween('booking_date', [$startDate, $endDate])
+                        ->orWhereBetween('booking_end_date', [$startDate, $endDate])
+                        ->orWhere(function ($inner) use ($startDate, $endDate) {
+                            $inner->where('booking_date', '<', $startDate)->where('booking_end_date', '>', $endDate);
+                        });
+                });
+            }
+
+            $bookings = $query->get();
+
+            $occupiedPeriods = $bookings->map(function ($booking) {
+                return [
+                    'id' => $booking->id,
+                    'start' => $booking->booking_date->toISOString(),
+                    'end' => $booking->booking_end_date->toISOString(),
+                    'seat_count' => $booking->seat_count,
+                    'occupied_seats' => $booking->seats->count(),
+                ];
+            });
+
+            return response()->json([
+                'occupied_periods' => $occupiedPeriods,
+                'building' => [
+                    'id' => $building->id,
+                    'name' => $building->name,
+                    'type' => $building->type,
+                    'capacity' => $building->capacity,
+                    'price_per_hour' => $building->price_per_hour,
+                    'price_per_night' => $building->price_per_night,
+                ],
+                'total_occupied_periods' => $occupiedPeriods->count(),
+                'success' => true,
+            ]);
+
+        } catch (Exception $e) {
+            return response()->json([
+                'error' => 'Internal server error',
+                'message' => $e->getMessage(),
+                'success' => false,
+            ], 500);
+        }
+    }
+
+    public function getOccupiedPoolPeriods(Request $request, Building $building)
+    {
+        try {
+            $validated = $request->validate([
+                'date' => 'required|date_format:Y-m-d',
+            ]);
+
+            $date = Carbon::parse($validated['date']);
+
+            $bookings = Booking::where('building_id', $building->id)
+                ->where('status', BookingStatus::ACTIVE)
+                ->whereDate('booking_date', $date)
+                ->with(['seats', 'user'])
+                ->get();
+
+            $allSeats = Seat::where('building_id', $building->id)
+                ->orderBy('name')
+                ->get()
+                ->map(function ($seat) use ($date, $bookings) {
+                    $hourlyOccupancy = [];
+                    for ($hour = 8; $hour <= 23; $hour++) {
+                        $hourStart = $date->copy()->setTime($hour, 0, 0);
+                        $hourEnd = $date->copy()->setTime($hour + 1, 0, 0);
+
+                        $isOccupied = false;
+                        $bookingIds = [];
+
+                        foreach ($bookings as $booking) {
+                            if ($booking->seats->contains('id', $seat->id)) {
+                                $bookingStart = Carbon::parse($booking->booking_date);
+                                $bookingEnd = Carbon::parse($booking->booking_end_date);
+
+                                if ($hourStart < $bookingEnd && $hourEnd > $bookingStart) {
+                                    $isOccupied = true;
+                                    $bookingIds[] = $booking->id;
+                                }
+                            }
+                        }
+
+                        $hourlyOccupancy[$hour] = [
+                            'hour' => $hour,
+                            'time_range' => sprintf('%02d:00-%02d:00', $hour, $hour + 1),
+                            'is_occupied' => $isOccupied,
+                            'booking_ids' => $bookingIds,
+                        ];
+                    }
+
+                    return [
+                        'id' => $seat->id,
+                        'name' => $seat->name,
+                        'price' => (float) $seat->price,
+                        'description' => $seat->description,
+                        'hourly_occupancy' => $hourlyOccupancy,
+                        'is_fully_occupied' => collect($hourlyOccupancy)->every(fn ($hour) => $hour['is_occupied']),
+                        'is_partially_occupied' => collect($hourlyOccupancy)->contains(fn ($hour) => $hour['is_occupied']),
+                        'occupied_hours' => collect($hourlyOccupancy)->filter(fn ($hour) => $hour['is_occupied'])->keys()->values(),
+                        'available_hours' => collect($hourlyOccupancy)->filter(fn ($hour) => ! $hour['is_occupied'])->keys()->values(),
+                    ];
+                });
+
+            $occupiedPeriods = $bookings->map(function ($booking) {
+                return [
+                    'id' => $booking->id,
+                    'start' => $booking->booking_date->toISOString(),
+                    'end' => $booking->booking_end_date->toISOString(),
+                    'seat_ids' => $booking->seats->pluck('id')->toArray(),
+                    'seat_names' => $booking->seats->pluck('name')->toArray(),
+                    'user' => $booking->user ? [
+                        'id' => $booking->user->id,
+                        'name' => $booking->user->name,
+                    ] : null,
+                    'total_price' => (float) $booking->total_price,
+                    'payment_status' => $booking->payment_status,
+                ];
+            });
+
+            $hourlySummary = [];
+            for ($hour = 8; $hour <= 23; $hour++) {
+                $hourSeats = [];
+                foreach ($allSeats as $seat) {
+                    $hourSeats[] = [
+                        'seat_id' => $seat['id'],
+                        'seat_name' => $seat['name'],
+                        'is_occupied' => $seat['hourly_occupancy'][$hour]['is_occupied'],
+                    ];
+                }
+
+                $occupiedCount = collect($hourSeats)->where('is_occupied', true)->count();
+                $hourlySummary[$hour] = [
+                    'hour' => $hour,
+                    'time_range' => sprintf('%02d:00-%02d:00', $hour, $hour + 1),
+                    'total_seats' => $allSeats->count(),
+                    'occupied_seats' => $occupiedCount,
+                    'available_seats' => $allSeats->count() - $occupiedCount,
+                    'seats' => $hourSeats,
+                    'is_fully_occupied' => $occupiedCount === $allSeats->count(),
+                    'is_partially_occupied' => $occupiedCount > 0 && $occupiedCount < $allSeats->count(),
+                    'is_available' => $occupiedCount === 0,
+                ];
+            }
+
+            return response()->json([
+                'success' => true,
+                'date' => $date->toDateString(),
+                'all_seats' => $allSeats,
+                'occupied_periods' => $occupiedPeriods,
+            ]);
+
+        } catch (Exception $e) {
+            return response()->json([
+                'error' => 'Internal server error',
+                'message' => $e->getMessage(),
+                'success' => false,
+            ], 500);
+        }
+    }
+
+    public function getOccupiedGazeboPeriods(Request $request, Building $building)
+    {
+        try {
+            $validated = $request->validate([
+                'date' => 'required|date_format:Y-m-d',
+            ]);
+
+            $date = Carbon::parse($validated['date']);
+
+            $bookings = Booking::where('building_id', $building->id)
+                ->where('status', BookingStatus::ACTIVE)
+                ->whereDate('booking_date', $date)
+                ->with(['seats', 'user'])
+                ->get();
+
+            $allSeats = Seat::where('building_id', $building->id)->orderBy('name')->get();
+
+            $hourlyOccupancy = [];
+            for ($hour = 8; $hour <= 23; $hour++) {
+                $hourStart = $date->copy()->setTime($hour, 0, 0);
+                $hourEnd = $date->copy()->setTime($hour + 1, 0, 0);
+
+                $isFullyOccupied = false;
+                $isPartiallyOccupied = false;
+                $bookingIds = [];
+
+                foreach ($bookings as $booking) {
+                    $bookingStart = Carbon::parse($booking->booking_date);
+                    $bookingEnd = Carbon::parse($booking->booking_end_date);
+
+                    if ($hourStart < $bookingEnd && $hourEnd > $bookingStart) {
+                        $bookedSeatsCount = $booking->seats->count();
+                        $totalSeatsCount = $allSeats->count();
+
+                        if ($bookedSeatsCount === $totalSeatsCount) {
+                            $isFullyOccupied = true;
+                        } else {
+                            $isPartiallyOccupied = true;
+                        }
+
+                        $bookingIds[] = $booking->id;
+                    }
+                }
+
+                $hourlyOccupancy[$hour] = [
+                    'hour' => $hour,
+                    'time_range' => sprintf('%02d:00-%02d:00', $hour, $hour + 1),
+                    'is_fully_occupied' => $isFullyOccupied,
+                    'is_partially_occupied' => $isPartiallyOccupied,
+                    'is_available' => ! $isFullyOccupied && ! $isPartiallyOccupied,
+                    'booking_ids' => $bookingIds,
+                ];
+            }
+
+            $occupiedPeriods = $bookings->map(function ($booking) use ($allSeats) {
+                $bookedSeatsCount = $booking->seats->count();
+                $totalSeatsCount = $allSeats->count();
+
+                return [
+                    'id' => $booking->id,
+                    'start' => $booking->booking_date->toISOString(),
+                    'end' => $booking->booking_end_date->toISOString(),
+                    'seat_ids' => $booking->seats->pluck('id')->toArray(),
+                    'seat_names' => $booking->seats->pluck('name')->toArray(),
+                    'user' => ['id' => $booking->user->id, 'name' => $booking->user->name],
+                    'total_price' => (float) $booking->total_price,
+                    'payment_status' => $booking->payment_status,
+                    'is_full_gazebo' => $bookedSeatsCount === $totalSeatsCount,
+                    'booked_seats_count' => $bookedSeatsCount,
+                    'total_seats_count' => $totalSeatsCount,
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'date' => $date->toDateString(),
+                'all_seats' => $allSeats,
+                'occupied_periods' => $occupiedPeriods,
+            ]);
+
+        } catch (Exception $e) {
+            return response()->json([
+                'error' => 'Internal server error',
+                'message' => $e->getMessage(),
+                'success' => false,
+            ], 500);
         }
     }
 }
