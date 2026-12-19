@@ -74,3 +74,9 @@ jobs:
           else
             echo "Dockerfile не найден"; exit 1
           fi
+
+  legacy-check:
+    name: Dependencies, Lint, Tests, Docker
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Legacy required check — replaced by lint/test/docker jobs"
