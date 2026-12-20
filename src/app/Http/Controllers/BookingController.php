@@ -146,7 +146,7 @@ class BookingController extends Controller
                     $dayHours = 0;
                     $overnightCount = 0;
                     $pricePerHour = $seat->price;
-                    $pricePerNight = $seat->building->price_per_night ?? 0;
+                    $pricePerNight = $building->price_per_night ?? 0;
 
                     $currentMidnight = (clone $start)->setTime(0, 0, 0)->addDay();
                     $endMidnight = (clone $end)->setTime(0, 0, 0);
@@ -189,7 +189,6 @@ class BookingController extends Controller
                         'payment_status' => PaymentStatus::PENDING,
                     ]);
 
-                    // Привязываем место в pivot booking_seat
                     $booking->seats()->attach($seatId);
 
                     $bookings[] = $booking;
@@ -496,14 +495,14 @@ class BookingController extends Controller
                 ->get();
 
             $allSeats = Seat::where('building_id', $building->id)->orderBy('name')->get();
+            $totalSeatsCount = $allSeats->count();
 
             $hourlyOccupancy = [];
             for ($hour = 8; $hour <= 23; $hour++) {
                 $hourStart = $date->copy()->setTime($hour, 0, 0);
                 $hourEnd = $date->copy()->setTime($hour + 1, 0, 0);
 
-                $isFullyOccupied = false;
-                $isPartiallyOccupied = false;
+                $occupiedSeats = collect();
                 $bookingIds = [];
 
                 foreach ($bookings as $booking) {
@@ -511,47 +510,46 @@ class BookingController extends Controller
                     $bookingEnd = Carbon::parse($booking->booking_end_date);
 
                     if ($hourStart < $bookingEnd && $hourEnd > $bookingStart) {
-                        $bookedSeatsCount = $booking->seats->count();
-                        $totalSeatsCount = $allSeats->count();
-
-                        if ($bookedSeatsCount === $totalSeatsCount) {
-                            $isFullyOccupied = true;
-                        } else {
-                            $isPartiallyOccupied = true;
-                        }
-
+                        $occupiedSeats = $occupiedSeats->merge($booking->seats);
                         $bookingIds[] = $booking->id;
                     }
                 }
 
+                $occupiedSeatsCount = $occupiedSeats->unique('id')->count();
+
                 $hourlyOccupancy[$hour] = [
                     'hour' => $hour,
                     'time_range' => sprintf('%02d:00-%02d:00', $hour, $hour + 1),
-                    'is_fully_occupied' => $isFullyOccupied,
-                    'is_partially_occupied' => $isPartiallyOccupied,
-                    'is_available' => ! $isFullyOccupied && ! $isPartiallyOccupied,
-                    'booking_ids' => $bookingIds,
+                    'is_fully_occupied' => $totalSeatsCount > 0 && $occupiedSeatsCount === $totalSeatsCount,
+                    'is_partially_occupied' => $occupiedSeatsCount > 0 && $occupiedSeatsCount < $totalSeatsCount,
+                    'is_available' => $occupiedSeatsCount === 0,
+                    'booking_ids' => array_values(array_unique($bookingIds)),
                 ];
             }
 
-            $occupiedPeriods = $bookings->map(function ($booking) use ($allSeats) {
-                $bookedSeatsCount = $booking->seats->count();
-                $totalSeatsCount = $allSeats->count();
+            $grouped = $bookings->groupBy(function ($booking) {
+                return $booking->booking_date->format('Y-m-d H:i:s').'|'.$booking->booking_end_date->format('Y-m-d H:i:s');
+            });
+
+            $occupiedPeriods = $grouped->map(function ($group) use ($totalSeatsCount) {
+                $first = $group->first();
+                $seats = $group->flatMap->seats->unique('id')->values();
+                $bookedSeatsCount = $seats->count();
 
                 return [
-                    'id' => $booking->id,
-                    'start' => $booking->booking_date->toISOString(),
-                    'end' => $booking->booking_end_date->toISOString(),
-                    'seat_ids' => $booking->seats->pluck('id')->toArray(),
-                    'seat_names' => $booking->seats->pluck('name')->toArray(),
-                    'user' => ['id' => $booking->user->id, 'name' => $booking->user->name],
-                    'total_price' => (float) $booking->total_price,
-                    'payment_status' => $booking->payment_status,
+                    'id' => $first->id,
+                    'start' => $first->booking_date->toISOString(),
+                    'end' => $first->booking_end_date->toISOString(),
+                    'seat_ids' => $seats->pluck('id')->toArray(),
+                    'seat_names' => $seats->pluck('name')->toArray(),
+                    'user' => $first->user ? ['id' => $first->user->id, 'name' => $first->user->name] : null,
+                    'total_price' => (float) $group->sum('total_price'),
+                    'payment_status' => $first->payment_status,
                     'is_full_gazebo' => $bookedSeatsCount === $totalSeatsCount,
                     'booked_seats_count' => $bookedSeatsCount,
                     'total_seats_count' => $totalSeatsCount,
                 ];
-            });
+            })->values();
 
             return response()->json([
                 'success' => true,
@@ -559,7 +557,6 @@ class BookingController extends Controller
                 'all_seats' => $allSeats,
                 'occupied_periods' => $occupiedPeriods,
             ]);
-
         } catch (Exception $e) {
             return response()->json([
                 'error' => 'Internal server error',
