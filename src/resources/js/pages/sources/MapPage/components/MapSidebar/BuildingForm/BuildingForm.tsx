@@ -19,8 +19,8 @@ const BuildingForm: React.FC<BuildingFormProps> = ({ building, onSubmit, onCance
                 price_per_night: building.price_per_night || 0,
                 price_per_hour: building.price_per_hour || 0,
                 capacity: building.capacity || 4,
-                left_position: building.left_position || 100,
-                top_position: building.top_position || 100,
+                left_position: building.left_position ?? 100,
+                top_position: building.top_position ?? 100,
                 is_available: building.is_available ?? true,
             });
         } else setFormData(EMPTY_BUILDING_DATA);
