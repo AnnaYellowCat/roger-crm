@@ -52,7 +52,7 @@ jobs:
           php-version: '8.3'
           extensions: mbstring, xml, ctype, iconv, intl, pdo, pdo_sqlite
           coverage: pcov
-          ini-values: pcov.enabled=1, pcov.directory=${{ github.workspace }}/src/app
+          ini-values: pcov.enabled=1
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -79,10 +79,17 @@ jobs:
             exit 0
           fi
 
-          RATE=$(php -r '$x=simplexml_load_file("coverage.xml"); echo (float)$x["line-rate"];')
-          PCT=$(awk -v r="$RATE" 'BEGIN{printf "%.1f", r*100}')
+          RATE=$(php -r '
+            $x = simplexml_load_file("coverage.xml");
+            $metrics = $x->project->metrics;
+            $total = (int)$metrics["statements"];
+            $covered = (int)$metrics["coveredstatements"];
+            echo $total > 0 ? ($covered / $total) : 0;
+          ')
 
+          PCT=$(awk -v r="$RATE" 'BEGIN{printf "%.1f", r*100}')
           echo "Total line coverage (business logic): ${PCT}%"
+
           {
             echo "### Coverage"
             echo ""
