@@ -1,0 +1,1307 @@
+Note: Pass `--log-verbosity=all` to log information about killed and errored mutants.
+Note: Pass `--debug` to log test-framework output.
+
+Escaped mutants:
+================
+
+1) /var/www/html/app/Models/Booking.php:65    [M] MethodCallRemoval [ID] 43b6d905c301bdb5721e23ba5c81eae9
+
+@@ @@
+
+     protected static function booted()
+     {
+-        static::creating(function ($booking) {
+-            $booking->refund_deadline = Carbon::parse($booking->booking_date)->subHours(24);
+-            $booking->is_refundable = true;
+-        });
++
+     }
+
+     public function user()
+
+
+2) /var/www/html/app/Models/Booking.php:66    [M] DecrementInteger [ID] 893ec211161050666d8c0c554bd67d79
+
+@@ @@
+     protected static function booted()
+     {
+         static::creating(function ($booking) {
+-            $booking->refund_deadline = Carbon::parse($booking->booking_date)->subHours(24);
++            $booking->refund_deadline = Carbon::parse($booking->booking_date)->subHours(23);
+             $booking->is_refundable = true;
+         });
+     }
+
+
+3) /var/www/html/app/Models/Booking.php:66    [M] IncrementInteger [ID] 65adeb2d6a5fd456f5b8effbd0cb1c41
+
+@@ @@
+     protected static function booted()
+     {
+         static::creating(function ($booking) {
+-            $booking->refund_deadline = Carbon::parse($booking->booking_date)->subHours(24);
++            $booking->refund_deadline = Carbon::parse($booking->booking_date)->subHours(25);
+             $booking->is_refundable = true;
+         });
+     }
+
+
+4) /var/www/html/app/Models/Booking.php:67    [M] TrueValue [ID] f7fb567bffda858d3b3436cb10c4dd6a
+
+@@ @@
+     {
+         static::creating(function ($booking) {
+             $booking->refund_deadline = Carbon::parse($booking->booking_date)->subHours(24);
+-            $booking->is_refundable = true;
++            $booking->is_refundable = false;
+         });
+     }
+
+
+5) /var/www/html/app/Models/Booking.php:114    [M] DecrementInteger [ID] adc52417b39480a4e5da79acf5b48283
+
+@@ @@
+             return false;
+         }
+
+-        $deadline = $this->refund_deadline ?? Carbon::parse($this->booking_date)->subHours(24);
++        $deadline = $this->refund_deadline ?? Carbon::parse($this->booking_date)->subHours(23);
+
+         return now()->lte($deadline);
+     }
+
+
+6) /var/www/html/app/Models/Booking.php:114    [M] IncrementInteger [ID] fea80d480fa75bcb35a1aa4f13296c4a
+
+@@ @@
+             return false;
+         }
+
+-        $deadline = $this->refund_deadline ?? Carbon::parse($this->booking_date)->subHours(24);
++        $deadline = $this->refund_deadline ?? Carbon::parse($this->booking_date)->subHours(25);
+
+         return now()->lte($deadline);
+     }
+
+
+7) /var/www/html/app/Models/Booking.php:114    [M] Coalesce [ID] 7ca32259310f99c6a1765ce498aad1f8
+
+@@ @@
+             return false;
+         }
+
+-        $deadline = $this->refund_deadline ?? Carbon::parse($this->booking_date)->subHours(24);
++        $deadline = Carbon::parse($this->booking_date)->subHours(24) ?? $this->refund_deadline;
+
+         return now()->lte($deadline);
+     }
+
+
+8) /var/www/html/app/Models/Booking.php:139    [M] LogicalAnd [ID] 77d334e751ee234bcf82e5cb09328105
+
+@@ @@
+             }
+
+             $wasPaid = $this->payment_status === self::PAYMENT_PAID;
+-            $wasRefundable = $wasPaid && $this->is_refundable;
++            $wasRefundable = $wasPaid || $this->is_refundable;
+
+             foreach ($group as $item) {
+                 $item->update([
+
+
+9) /var/www/html/app/Models/Booking.php:149    [M] LogicalAnd [ID] 0cfb546b3c0be9189ac57f1c0756688a
+
+@@ @@
+                 ]);
+             }
+
+-            if ($wasPaid && $wasRefundable) {
++            if ($wasPaid || $wasRefundable) {
+                 $totalPaid = $group->sum('amount_paid');
+
+                 if ($totalPaid > 0) {
+
+
+10) /var/www/html/app/Models/Booking.php:152    [M] GreaterThan [ID] db0cfbda2967637f529630f5f6929daf
+
+@@ @@
+             if ($wasPaid && $wasRefundable) {
+                 $totalPaid = $group->sum('amount_paid');
+
+-                if ($totalPaid > 0) {
++                if ($totalPaid >= 0) {
+                     $first = $group->first();
+
+                     $this->user->addRefund(
+
+
+11) /var/www/html/app/Models/Booking.php:158    [M] ArrayItemRemoval [ID] cbdbff72d5a3c9744aaf030a8e9205ba
+
+@@ @@
+                         $totalPaid,
+                         "Возврат за отмену брони #{$first->id}: {$reason}",
+                         [
+-                            'booking_id' => $first->id,
+                             'booking_ids' => $group->pluck('id')->all(),
+                             'booking_date' => $this->booking_date->format('Y-m-d'),
+                             'building_name' => $this->building->name ?? 'Неизвестно',
+
+
+12) /var/www/html/app/Models/Booking.php:159    [M] ArrayItem [ID] 0710e9386c27afb36ff9da967c9aac9b
+
+@@ @@
+                         $totalPaid,
+                         "Возврат за отмену брони #{$first->id}: {$reason}",
+                         [
+-                            'booking_id' => $first->id,
++                            'booking_id' > $first->id,
+                             'booking_ids' => $group->pluck('id')->all(),
+                             'booking_date' => $this->booking_date->format('Y-m-d'),
+                             'building_name' => $this->building->name ?? 'Неизвестно',
+
+
+13) /var/www/html/app/Models/Booking.php:160    [M] ArrayItem [ID] 875675ed7a28e928d05c30711362ad1c
+
+@@ @@
+                         "Возврат за отмену брони #{$first->id}: {$reason}",
+                         [
+                             'booking_id' => $first->id,
+-                            'booking_ids' => $group->pluck('id')->all(),
++                            'booking_ids' > $group->pluck('id')->all(),
+                             'booking_date' => $this->booking_date->format('Y-m-d'),
+                             'building_name' => $this->building->name ?? 'Неизвестно',
+                             'seat_name' => $this->seat->name ?? 'Неизвестно',
+
+
+14) /var/www/html/app/Models/Booking.php:161    [M] ArrayItem [ID] f0966b6a43a9cbe3509324f4ceb31116
+
+@@ @@
+                         [
+                             'booking_id' => $first->id,
+                             'booking_ids' => $group->pluck('id')->all(),
+-                            'booking_date' => $this->booking_date->format('Y-m-d'),
++                            'booking_date' > $this->booking_date->format('Y-m-d'),
+                             'building_name' => $this->building->name ?? 'Неизвестно',
+                             'seat_name' => $this->seat->name ?? 'Неизвестно',
+                             'refund_reason' => $reason,
+
+
+15) /var/www/html/app/Models/Booking.php:162    [M] Coalesce [ID] 6aa18de29c1f27149542c28df3fd9996
+
+@@ @@
+                             'booking_id' => $first->id,
+                             'booking_ids' => $group->pluck('id')->all(),
+                             'booking_date' => $this->booking_date->format('Y-m-d'),
+-                            'building_name' => $this->building->name ?? 'Неизвестно',
++                            'building_name' => 'Неизвестно' ?? $this->building->name,
+                             'seat_name' => $this->seat->name ?? 'Неизвестно',
+                             'refund_reason' => $reason,
+                             'original_amount' => $totalPaid,
+
+
+16) /var/www/html/app/Models/Booking.php:163    [M] Coalesce [ID] 31f057b395df5b5ff6695cb9c9c48236
+
+@@ @@
+                             'booking_ids' => $group->pluck('id')->all(),
+                             'booking_date' => $this->booking_date->format('Y-m-d'),
+                             'building_name' => $this->building->name ?? 'Неизвестно',
+-                            'seat_name' => $this->seat->name ?? 'Неизвестно',
++                            'seat_name' => 'Неизвестно' ?? $this->seat->name,
+                             'refund_reason' => $reason,
+                             'original_amount' => $totalPaid,
+                             'refund_percentage' => 100,
+
+
+17) /var/www/html/app/Models/Booking.php:166    [M] IncrementInteger [ID] 2acc14ab503832a7000661cb6ca08874
+
+@@ @@
+                             'seat_name' => $this->seat->name ?? 'Неизвестно',
+                             'refund_reason' => $reason,
+                             'original_amount' => $totalPaid,
+-                            'refund_percentage' => 100,
++                            'refund_percentage' => 101,
+                         ]
+                     );
+
+
+18) /var/www/html/app/Models/Booking.php:166    [M] DecrementInteger [ID] 962c0f41da50631a3425a93cc846c9c3
+
+@@ @@
+                             'seat_name' => $this->seat->name ?? 'Неизвестно',
+                             'refund_reason' => $reason,
+                             'original_amount' => $totalPaid,
+-                            'refund_percentage' => 100,
++                            'refund_percentage' => 99,
+                         ]
+                     );
+
+
+19) /var/www/html/app/Models/Booking.php:175    [M] FalseValue [ID] a3aa761d11f95ec064822bcf647f5c98
+
+@@ @@
+                             'payment_status' => self::PAYMENT_REFUNDED,
+                             'refund_amount' => $item->amount_paid,
+                             'refunded_at' => now(),
+-                            'is_refundable' => false,
++                            'is_refundable' => true,
+                         ]);
+                     }
+                 }
+
+
+20) /var/www/html/app/Models/Booking.php:182    [M] MethodCallRemoval [ID] 2f9ee7e6e7f3605c847cebd752402bb4
+
+@@ @@
+             }
+         });
+
+-        $this->refresh();
++
+
+         return $this;
+     }
+
+
+21) /var/www/html/app/Models/Booking.php:184    [M] ReturnRemoval [ID] f16108cf0c6cc0ca10a5dfe7cade57b6
+
+@@ @@
+
+         $this->refresh();
+
+-        return $this;
++
+     }
+
+     public function pay($description = null)
+
+
+22) /var/www/html/app/Models/Booking.php:184    [M] This [ID] 49c277bbdeff403b5a0991cda6ba6008
+
+@@ @@
+
+         $this->refresh();
+
+-        return $this;
++        return null;
+     }
+
+     public function pay($description = null)
+
+
+23) /var/www/html/app/Models/Booking.php:199    [M] IfNegation [ID] c4762004278075823c8521b0f2baae76
+
+@@ @@
+                 ->where('payment_status', self::PAYMENT_PENDING)
+                 ->get();
+
+-            if ($group->isEmpty()) {
++            if (!$group->isEmpty()) {
+                 if ($this->payment_status === self::PAYMENT_PAID) {
+                     throw new \Exception('Бронь уже оплачена');
+                 }
+
+
+24) /var/www/html/app/Models/Booking.php:216    [M] Concat [ID] 18fee3bcf39f0ceb9810f25cb573509e
+
+@@ @@
+
+             $this->user->makePayment(
+                 $total,
+-                $description ?: 'Оплата брони #'.$first->id,
++                $description ?: $first->id . 'Оплата брони #',
+                 [
+                     'booking_id' => $first->id,
+                     'booking_ids' => $group->pluck('id')->all(),
+
+
+25) /var/www/html/app/Models/Booking.php:216    [M] ConcatOperandRemoval [ID] 38f23cf4ed0af0d2c7755b39bdda6991
+
+@@ @@
+
+             $this->user->makePayment(
+                 $total,
+-                $description ?: 'Оплата брони #'.$first->id,
++                $description ?: $first->id,
+                 [
+                     'booking_id' => $first->id,
+                     'booking_ids' => $group->pluck('id')->all(),
+
+
+26) /var/www/html/app/Models/Booking.php:216    [M] ConcatOperandRemoval [ID] d0de2c95d615b8e8e360ba3831689c00
+
+@@ @@
+
+             $this->user->makePayment(
+                 $total,
+-                $description ?: 'Оплата брони #'.$first->id,
++                $description ?: 'Оплата брони #',
+                 [
+                     'booking_id' => $first->id,
+                     'booking_ids' => $group->pluck('id')->all(),
+
+
+27) /var/www/html/app/Models/Booking.php:216    [M] Ternary [ID] 02bbbe5ca8ecf2060f1abdd05add10d9
+
+@@ @@
+
+             $this->user->makePayment(
+                 $total,
+-                $description ?: 'Оплата брони #'.$first->id,
++                $description ? 'Оплата брони #'.$first->id : $description,
+                 [
+                     'booking_id' => $first->id,
+                     'booking_ids' => $group->pluck('id')->all(),
+
+
+28) /var/www/html/app/Models/Booking.php:217    [M] ArrayItemRemoval [ID] c3deac7a44495ac2113128e3a1fdb861
+
+@@ @@
+                 $total,
+                 $description ?: 'Оплата брони #'.$first->id,
+                 [
+-                    'booking_id' => $first->id,
+                     'booking_ids' => $group->pluck('id')->all(),
+                     'booking_date' => $this->booking_date->format('Y-m-d'),
+                     'building_name' => $this->building->name ?? 'Неизвестно',
+
+
+29) /var/www/html/app/Models/Booking.php:218    [M] ArrayItem [ID] a4b396a6c538e3652e2741b792839448
+
+@@ @@
+                 $total,
+                 $description ?: 'Оплата брони #'.$first->id,
+                 [
+-                    'booking_id' => $first->id,
++                    'booking_id' > $first->id,
+                     'booking_ids' => $group->pluck('id')->all(),
+                     'booking_date' => $this->booking_date->format('Y-m-d'),
+                     'building_name' => $this->building->name ?? 'Неизвестно',
+
+
+30) /var/www/html/app/Models/Booking.php:219    [M] ArrayItem [ID] 094425127e5bc3eeb79cb4592a08d7f0
+
+@@ @@
+                 $description ?: 'Оплата брони #'.$first->id,
+                 [
+                     'booking_id' => $first->id,
+-                    'booking_ids' => $group->pluck('id')->all(),
++                    'booking_ids' > $group->pluck('id')->all(),
+                     'booking_date' => $this->booking_date->format('Y-m-d'),
+                     'building_name' => $this->building->name ?? 'Неизвестно',
+                     'seat_name' => $this->seat->name ?? 'Неизвестно',
+
+
+31) /var/www/html/app/Models/Booking.php:220    [M] ArrayItem [ID] 2b58ddc18dab08560ef1570e173d0e7d
+
+@@ @@
+                 [
+                     'booking_id' => $first->id,
+                     'booking_ids' => $group->pluck('id')->all(),
+-                    'booking_date' => $this->booking_date->format('Y-m-d'),
++                    'booking_date' > $this->booking_date->format('Y-m-d'),
+                     'building_name' => $this->building->name ?? 'Неизвестно',
+                     'seat_name' => $this->seat->name ?? 'Неизвестно',
+                     'original_price' => $group->sum('original_price'),
+
+
+32) /var/www/html/app/Models/Booking.php:221    [M] Coalesce [ID] d7530c229737aef5580ee984cb2586bb
+
+@@ @@
+                     'booking_id' => $first->id,
+                     'booking_ids' => $group->pluck('id')->all(),
+                     'booking_date' => $this->booking_date->format('Y-m-d'),
+-                    'building_name' => $this->building->name ?? 'Неизвестно',
++                    'building_name' => 'Неизвестно' ?? $this->building->name,
+                     'seat_name' => $this->seat->name ?? 'Неизвестно',
+                     'original_price' => $group->sum('original_price'),
+                     'discount_amount' => $group->sum('discount_amount'),
+
+
+33) /var/www/html/app/Models/Booking.php:222    [M] Coalesce [ID] 327d1c70ff62e4513fd9489d2729c670
+
+@@ @@
+                     'booking_ids' => $group->pluck('id')->all(),
+                     'booking_date' => $this->booking_date->format('Y-m-d'),
+                     'building_name' => $this->building->name ?? 'Неизвестно',
+-                    'seat_name' => $this->seat->name ?? 'Неизвестно',
++                    'seat_name' => 'Неизвестно' ?? $this->seat->name,
+                     'original_price' => $group->sum('original_price'),
+                     'discount_amount' => $group->sum('discount_amount'),
+                     'total_price' => $total,
+
+
+34) /var/www/html/app/Models/Booking.php:223    [M] ArrayItem [ID] f5c93f7c57d1969516fd83adbd1ec344
+
+@@ @@
+                     'booking_date' => $this->booking_date->format('Y-m-d'),
+                     'building_name' => $this->building->name ?? 'Неизвестно',
+                     'seat_name' => $this->seat->name ?? 'Неизвестно',
+-                    'original_price' => $group->sum('original_price'),
++                    'original_price' > $group->sum('original_price'),
+                     'discount_amount' => $group->sum('discount_amount'),
+                     'total_price' => $total,
+                 ]
+
+
+35) /var/www/html/app/Models/Booking.php:224    [M] ArrayItem [ID] 2455190783813124f8c87b4dfb866900
+
+@@ @@
+                     'building_name' => $this->building->name ?? 'Неизвестно',
+                     'seat_name' => $this->seat->name ?? 'Неизвестно',
+                     'original_price' => $group->sum('original_price'),
+-                    'discount_amount' => $group->sum('discount_amount'),
++                    'discount_amount' > $group->sum('discount_amount'),
+                     'total_price' => $total,
+                 ]
+             );
+
+
+36) /var/www/html/app/Models/Booking.php:234    [M] TrueValue [ID] 457365095d290e80d8dd6bd1b857e747
+
+@@ @@
+                     'payment_status' => self::PAYMENT_PAID,
+                     'amount_paid' => $item->total_price,
+                     'paid_at' => now(),
+-                    'is_refundable' => true,
++                    'is_refundable' => false,
+                     'refund_deadline' => Carbon::parse($item->booking_date)->subHours(24),
+                 ]);
+             }
+
+
+37) /var/www/html/app/Models/Booking.php:235    [M] DecrementInteger [ID] 08d70fdd5b88136ba15094d93ac49b97
+
+@@ @@
+                     'amount_paid' => $item->total_price,
+                     'paid_at' => now(),
+                     'is_refundable' => true,
+-                    'refund_deadline' => Carbon::parse($item->booking_date)->subHours(24),
++                    'refund_deadline' => Carbon::parse($item->booking_date)->subHours(23),
+                 ]);
+             }
+         });
+
+
+38) /var/www/html/app/Models/Booking.php:235    [M] IncrementInteger [ID] 5639d324bf279a8754d16336657c4b0e
+
+@@ @@
+                     'amount_paid' => $item->total_price,
+                     'paid_at' => now(),
+                     'is_refundable' => true,
+-                    'refund_deadline' => Carbon::parse($item->booking_date)->subHours(24),
++                    'refund_deadline' => Carbon::parse($item->booking_date)->subHours(25),
+                 ]);
+             }
+         });
+
+
+39) /var/www/html/app/Models/Booking.php:235    [M] ArrayItem [ID] 389e963ffb38c35006aacf81bca8c73c
+
+@@ @@
+                     'amount_paid' => $item->total_price,
+                     'paid_at' => now(),
+                     'is_refundable' => true,
+-                    'refund_deadline' => Carbon::parse($item->booking_date)->subHours(24),
++                    'refund_deadline' > Carbon::parse($item->booking_date)->subHours(24),
+                 ]);
+             }
+         });
+
+
+40) /var/www/html/app/Models/Booking.php:240    [M] MethodCallRemoval [ID] 55c90120d3a72f1f2daac62c080a9eb8
+
+@@ @@
+             }
+         });
+
+-        $this->refresh();
++
+
+         return $this;
+     }
+
+
+41) /var/www/html/app/Models/Booking.php:242    [M] ReturnRemoval [ID] 6b36f7cb0c754660821c7ad3b74a066f
+
+@@ @@
+
+         $this->refresh();
+
+-        return $this;
++
+     }
+
+     public function isRefundable()
+
+
+42) /var/www/html/app/Models/Booking.php:242    [M] This [ID] 0b5825b5d12e868a060e2c872caaef93
+
+@@ @@
+
+         $this->refresh();
+
+-        return $this;
++        return null;
+     }
+
+     public function isRefundable()
+
+
+43) /var/www/html/app/Models/Building.php:69    [M] PublicVisibility [ID] 9d2490be1a1afba6e5e14f0d41e3b525
+
+@@ @@
+         });
+     }
+
+-    public function generateSeats()
++    protected function generateSeats()
+     {
+         $seats = [];
+
+
+44) /var/www/html/app/Models/Building.php:89    [M] CastFloat [ID] 9d04c0cdc22edd4719813250061c2b8e
+
+@@ @@
+
+     public function getHourlyPrice(): float
+     {
+-        return (float) $this->price_per_hour;
++        return $this->price_per_hour;
+     }
+
+     public function getOvernightPrice(): float
+
+
+45) /var/www/html/app/Models/Building.php:94    [M] CastFloat [ID] f61cbd3724c95b1a6c6efc017066d137
+
+@@ @@
+
+     public function getOvernightPrice(): float
+     {
+-        return (float) $this->price_per_night;
++        return $this->price_per_night;
+     }
+ }
+
+
+46) /var/www/html/app/Models/User.php:29    [M] ArrayItemRemoval [ID] ab7bb7849e95d81fbef085e3c8259dbe
+
+@@ @@
+     protected function casts(): array
+     {
+         return [
+-            'email_verified_at' => 'datetime',
+             'password' => 'hashed',
+             'balance' => 'decimal:2',
+             'last_topup_at' => 'datetime',
+
+
+47) /var/www/html/app/Models/User.php:62    [M] PublicVisibility [ID] 6d3f2d4dc7933a65f8f9ad8941eaad61
+
+@@ @@
+         return $this->balance >= $amount;
+     }
+
+-    public function changeBalance($amount, $description = null, $type = Transaction::TYPE_TOPUP, $metadata = [])
++    protected function changeBalance($amount, $description = null, $type = Transaction::TYPE_TOPUP, $metadata = [])
+     {
+         DB::transaction(function () use ($amount, $description, $type, $metadata) {
+             $balanceBefore = $this->balance;
+
+
+48) /var/www/html/app/Models/User.php:67    [M] LessThan [ID] eb4894dcf1d64a254d152ad3260e06f3
+
+@@ @@
+         DB::transaction(function () use ($amount, $description, $type, $metadata) {
+             $balanceBefore = $this->balance;
+
+-            if ($amount < 0 && ! $this->hasSufficientBalance(abs($amount))) {
++            if ($amount <= 0 && ! $this->hasSufficientBalance(abs($amount))) {
+                 throw new \Exception('Недостаточно средств на балансе');
+             }
+
+
+49) /var/www/html/app/Models/User.php:73    [M] GreaterThan [ID] 36b0ad1ee1c66c28b43ba8bb8acafe14
+
+@@ @@
+
+             $this->balance += $amount;
+
+-            if ($amount > 0) {
++            if ($amount >= 0) {
+                 $this->last_topup_at = now();
+             }
+
+
+50) /var/www/html/app/Models/User.php:86    [M] UnwrapArrayMerge [ID] a5791944239a1d33f4eaccc5a5e7c683
+
+@@ @@
+                 'type' => $type,
+                 'status' => Transaction::STATUS_COMPLETED,
+                 'description' => $description ?: "Транзакция ({$type})",
+-                'metadata' => array_merge([
++                'metadata' => [
+                     'balance_before' => (float) $balanceBefore,
+                     'balance_after' => (float) $this->balance,
+                     'operation_timestamp' => now()->toISOString(),
+-                ], $metadata),
++                ],
+             ]);
+         });
+
+
+51) /var/www/html/app/Models/User.php:86    [M] ArrayItemRemoval [ID] 5fec3d61431b6f80e184812c40bf1493
+
+@@ @@
+                 'status' => Transaction::STATUS_COMPLETED,
+                 'description' => $description ?: "Транзакция ({$type})",
+                 'metadata' => array_merge([
+-                    'balance_before' => (float) $balanceBefore,
+                     'balance_after' => (float) $this->balance,
+                     'operation_timestamp' => now()->toISOString(),
+                 ], $metadata),
+
+
+52) /var/www/html/app/Models/User.php:87    [M] CastFloat [ID] 65ab46348f08fb777dc770b7b4852ca4
+
+@@ @@
+                 'status' => Transaction::STATUS_COMPLETED,
+                 'description' => $description ?: "Транзакция ({$type})",
+                 'metadata' => array_merge([
+-                    'balance_before' => (float) $balanceBefore,
++                    'balance_before' => $balanceBefore,
+                     'balance_after' => (float) $this->balance,
+                     'operation_timestamp' => now()->toISOString(),
+                 ], $metadata),
+
+
+53) /var/www/html/app/Models/User.php:88    [M] CastFloat [ID] 120373201a24ac7c5280734c0568a885
+
+@@ @@
+                 'description' => $description ?: "Транзакция ({$type})",
+                 'metadata' => array_merge([
+                     'balance_before' => (float) $balanceBefore,
+-                    'balance_after' => (float) $this->balance,
++                    'balance_after' => $this->balance,
+                     'operation_timestamp' => now()->toISOString(),
+                 ], $metadata),
+             ]);
+
+
+54) /var/www/html/app/Models/User.php:147    [M] DecrementInteger [ID] 01b0dc3e5f57e057b2c5a0b7a75bab77
+
+@@ @@
+         );
+     }
+
+-    public function getPaymentHistory($limit = 50)
++    public function getPaymentHistory($limit = 49)
+     {
+         return $this->transactions()
+             ->latest()
+
+
+55) /var/www/html/app/Models/User.php:160    [M] ReturnRemoval [ID] b4fed7be443859e32c2e3b4ef747203f
+
+@@ @@
+         $transactions = $this->transactions()->whereYear('created_at', date('Y'))->get();
+
+         $monthlyStats = $transactions->groupBy(function ($transaction) {
+-            return $transaction->created_at->format('Y-m');
++
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+                 'year' => substr($yearMonth, 0, 4),
+
+
+56) /var/www/html/app/Models/User.php:163    [M] DecrementInteger [ID] aced23431ca8dd8e45c58351859454e3
+
+@@ @@
+             return $transaction->created_at->format('Y-m');
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+-                'year' => substr($yearMonth, 0, 4),
++                'year' => substr($yearMonth, -1, 4),
+                 'month' => substr($yearMonth, 5, 2),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+
+
+57) /var/www/html/app/Models/User.php:163    [M] IncrementInteger [ID] bf0486dacd3cde6a79c674a88b8594de
+
+@@ @@
+             return $transaction->created_at->format('Y-m');
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+-                'year' => substr($yearMonth, 0, 4),
++                'year' => substr($yearMonth, 0, 5),
+                 'month' => substr($yearMonth, 5, 2),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+
+
+58) /var/www/html/app/Models/User.php:163    [M] DecrementInteger [ID] c77e68d5667948702c8956adacf7cf44
+
+@@ @@
+             return $transaction->created_at->format('Y-m');
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+-                'year' => substr($yearMonth, 0, 4),
++                'year' => substr($yearMonth, 0, 3),
+                 'month' => substr($yearMonth, 5, 2),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+
+
+59) /var/www/html/app/Models/User.php:163    [M] IncrementInteger [ID] 44e429ce3040d6c9a21962f9aa7051d5
+
+@@ @@
+             return $transaction->created_at->format('Y-m');
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+-                'year' => substr($yearMonth, 0, 4),
++                'year' => substr($yearMonth, 1, 4),
+                 'month' => substr($yearMonth, 5, 2),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+
+
+60) /var/www/html/app/Models/User.php:163    [M] UnwrapSubstr [ID] b490d54bea6ae22a95888a0ca9b4f5fe
+
+@@ @@
+             return $transaction->created_at->format('Y-m');
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+-                'year' => substr($yearMonth, 0, 4),
++                'year' => $yearMonth,
+                 'month' => substr($yearMonth, 5, 2),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+
+
+61) /var/www/html/app/Models/User.php:164    [M] IncrementInteger [ID] 5310ffffa0457f5d9fe23a8a2e22e76e
+
+@@ @@
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+                 'year' => substr($yearMonth, 0, 4),
+-                'month' => substr($yearMonth, 5, 2),
++                'month' => substr($yearMonth, 6, 2),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+
+
+62) /var/www/html/app/Models/User.php:164    [M] DecrementInteger [ID] 04a676867f0128c4dee7f4a205887b21
+
+@@ @@
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+                 'year' => substr($yearMonth, 0, 4),
+-                'month' => substr($yearMonth, 5, 2),
++                'month' => substr($yearMonth, 5, 1),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+
+
+63) /var/www/html/app/Models/User.php:164    [M] IncrementInteger [ID] f4c52f7bc67741f31cf51f0cd415b55f
+
+@@ @@
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+                 'year' => substr($yearMonth, 0, 4),
+-                'month' => substr($yearMonth, 5, 2),
++                'month' => substr($yearMonth, 5, 3),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+
+
+64) /var/www/html/app/Models/User.php:164    [M] DecrementInteger [ID] d7e21d2caa611e6403e465288f9e794d
+
+@@ @@
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+                 'year' => substr($yearMonth, 0, 4),
+-                'month' => substr($yearMonth, 5, 2),
++                'month' => substr($yearMonth, 4, 2),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+
+
+65) /var/www/html/app/Models/User.php:164    [M] UnwrapSubstr [ID] ee143c8d9c6974a2066be4da646bd9a0
+
+@@ @@
+         })->map(function ($monthTransactions, $yearMonth) {
+             return [
+                 'year' => substr($yearMonth, 0, 4),
+-                'month' => substr($yearMonth, 5, 2),
++                'month' => $yearMonth,
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+
+
+66) /var/www/html/app/Models/User.php:165    [M] DecrementInteger [ID] 2c4f3347c53d6031dbc2b739742b377e
+
+@@ @@
+             return [
+                 'year' => substr($yearMonth, 0, 4),
+                 'month' => substr($yearMonth, 5, 2),
+-                'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
++                'income' => $monthTransactions->where('amount', '>', -1)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+         })->sortByDesc(function ($item) {
+
+
+67) /var/www/html/app/Models/User.php:165    [M] IncrementInteger [ID] a3223bde8950c4bd5f6425601d5e07bc
+
+@@ @@
+             return [
+                 'year' => substr($yearMonth, 0, 4),
+                 'month' => substr($yearMonth, 5, 2),
+-                'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
++                'income' => $monthTransactions->where('amount', '>', 1)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+         })->sortByDesc(function ($item) {
+
+
+68) /var/www/html/app/Models/User.php:165    [M] ArrayItem [ID] d512fb12bbe69306c95dd39b6856f1b2
+
+@@ @@
+             return [
+                 'year' => substr($yearMonth, 0, 4),
+                 'month' => substr($yearMonth, 5, 2),
+-                'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
++                'income' > $monthTransactions->where('amount', '>', 0)->sum('amount'),
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+         })->sortByDesc(function ($item) {
+
+
+69) /var/www/html/app/Models/User.php:166    [M] DecrementInteger [ID] 0db518d2caaa9324251f64c8862971b6
+
+@@ @@
+                 'year' => substr($yearMonth, 0, 4),
+                 'month' => substr($yearMonth, 5, 2),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+-                'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
++                'expenses' => abs($monthTransactions->where('amount', '<', -1)->sum('amount')),
+             ];
+         })->sortByDesc(function ($item) {
+             return $item['year'].$item['month'];
+
+
+70) /var/www/html/app/Models/User.php:166    [M] IncrementInteger [ID] abd5f861d9eb622aef33cd20c7d98696
+
+@@ @@
+                 'year' => substr($yearMonth, 0, 4),
+                 'month' => substr($yearMonth, 5, 2),
+                 'income' => $monthTransactions->where('amount', '>', 0)->sum('amount'),
+-                'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
++                'expenses' => abs($monthTransactions->where('amount', '<', 1)->sum('amount')),
+             ];
+         })->sortByDesc(function ($item) {
+             return $item['year'].$item['month'];
+
+
+71) /var/www/html/app/Models/User.php:169    [M] Concat [ID] d7672afa261be0d293063a5a4560cef9
+
+@@ @@
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+         })->sortByDesc(function ($item) {
+-            return $item['year'].$item['month'];
++            return $item['month'] . $item['year'];
+         })->values();
+
+         return [
+
+
+72) /var/www/html/app/Models/User.php:169    [M] ConcatOperandRemoval [ID] a6e61be3c1afe85f594a3fb0dcb615d0
+
+@@ @@
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+         })->sortByDesc(function ($item) {
+-            return $item['year'].$item['month'];
++            return $item['month'];
+         })->values();
+
+         return [
+
+
+73) /var/www/html/app/Models/User.php:169    [M] ConcatOperandRemoval [ID] 9207566f540dd7478658b093859935b7
+
+@@ @@
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+         })->sortByDesc(function ($item) {
+-            return $item['year'].$item['month'];
++            return $item['year'];
+         })->values();
+
+         return [
+
+
+74) /var/www/html/app/Models/User.php:169    [M] ReturnRemoval [ID] 635d3e89b63951ed346b0a3b00197ebf
+
+@@ @@
+                 'expenses' => abs($monthTransactions->where('amount', '<', 0)->sum('amount')),
+             ];
+         })->sortByDesc(function ($item) {
+-            return $item['year'].$item['month'];
++
+         })->values();
+
+         return [
+
+
+75) /var/www/html/app/Models/User.php:173    [M] IncrementInteger [ID] e48f92505c2dd84c7f91138f8aa96757
+
+@@ @@
+         })->values();
+
+         return [
+-            'total_income' => $this->transactions()->where('amount', '>', 0)->sum('amount'),
++            'total_income' => $this->transactions()->where('amount', '>', 1)->sum('amount'),
+             'total_expenses' => abs($this->transactions()->where('amount', '<', 0)->sum('amount')),
+             'transaction_count' => $this->transactions()->count(),
+             'last_transaction' => $this->transactions()->latest()->first(),
+
+
+76) /var/www/html/app/Models/User.php:173    [M] DecrementInteger [ID] ca43f04ece67348b911b05b178c80b93
+
+@@ @@
+         })->values();
+
+         return [
+-            'total_income' => $this->transactions()->where('amount', '>', 0)->sum('amount'),
++            'total_income' => $this->transactions()->where('amount', '>', -1)->sum('amount'),
+             'total_expenses' => abs($this->transactions()->where('amount', '<', 0)->sum('amount')),
+             'transaction_count' => $this->transactions()->count(),
+             'last_transaction' => $this->transactions()->latest()->first(),
+
+
+77) /var/www/html/app/Models/User.php:174    [M] IncrementInteger [ID] ab569e20cd2ea7decf4ab943896ed8d6
+
+@@ @@
+
+         return [
+             'total_income' => $this->transactions()->where('amount', '>', 0)->sum('amount'),
+-            'total_expenses' => abs($this->transactions()->where('amount', '<', 0)->sum('amount')),
++            'total_expenses' => abs($this->transactions()->where('amount', '<', 1)->sum('amount')),
+             'transaction_count' => $this->transactions()->count(),
+             'last_transaction' => $this->transactions()->latest()->first(),
+             'monthly_stats' => $monthlyStats,
+
+
+78) /var/www/html/app/Models/User.php:174    [M] DecrementInteger [ID] 5f168a19e06be86a58c1507b7998f231
+
+@@ @@
+
+         return [
+             'total_income' => $this->transactions()->where('amount', '>', 0)->sum('amount'),
+-            'total_expenses' => abs($this->transactions()->where('amount', '<', 0)->sum('amount')),
++            'total_expenses' => abs($this->transactions()->where('amount', '<', -1)->sum('amount')),
+             'transaction_count' => $this->transactions()->count(),
+             'last_transaction' => $this->transactions()->latest()->first(),
+             'monthly_stats' => $monthlyStats,
+
+
+79) /var/www/html/app/Models/User.php:176    [M] ArrayItem [ID] bbde8854daa19624bb0018cc90c5bb38
+
+@@ @@
+             'total_income' => $this->transactions()->where('amount', '>', 0)->sum('amount'),
+             'total_expenses' => abs($this->transactions()->where('amount', '<', 0)->sum('amount')),
+             'transaction_count' => $this->transactions()->count(),
+-            'last_transaction' => $this->transactions()->latest()->first(),
++            'last_transaction' > $this->transactions()->latest()->first(),
+             'monthly_stats' => $monthlyStats,
+         ];
+     }
+
+
+Timed Out mutants:
+==================
+
+1) /var/www/html/app/Models/Seat.php:35    [M] FalseValue [ID] 71e2da1985a42c6f6a76ca153d9ff4ed
+
+@@ @@
+
+     public function lock(): bool
+     {
+-        return $this->update(['is_available' => false]);
++        return $this->update(['is_available' => true]);
+     }
+
+     public function unlock(): bool
+
+
+2) /var/www/html/app/Models/Seat.php:35    [M] ArrayItemRemoval [ID] 9a9206b94e2d07c8402c6cd9f3047ea4
+
+@@ @@
+
+     public function lock(): bool
+     {
+-        return $this->update(['is_available' => false]);
++        return $this->update([]);
+     }
+
+     public function unlock(): bool
+
+
+3) /var/www/html/app/Models/Seat.php:40    [M] TrueValue [ID] fbeda480c6068573eee171b9b80e2be5
+
+@@ @@
+
+     public function unlock(): bool
+     {
+-        return $this->update(['is_available' => true]);
++        return $this->update(['is_available' => false]);
+     }
+ }
+
+
+4) /var/www/html/app/Models/Seat.php:40    [M] ArrayItemRemoval [ID] a4210d218ec3b27b9285727152917b5c
+
+@@ @@
+
+     public function unlock(): bool
+     {
+-        return $this->update(['is_available' => true]);
++        return $this->update([]);
+     }
+ }
+
+
+5) /var/www/html/app/Models/Transaction.php:50    [M] PublicVisibility [ID] fc11dd7cd6c12b14d1d804fd7db1f0f7
+
+@@ @@
+         return $this->belongsTo(User::class);
+     }
+
+-    public function booking()
++    protected function booking()
+     {
+         return $this->belongsTo(Booking::class);
+     }
+
+
+6) /var/www/html/app/Models/Transaction.php:52    [M] ReturnRemoval [ID] c85a7090d3ab1ea3b5fc19ed9601026b
+
+@@ @@
+
+     public function booking()
+     {
+-        return $this->belongsTo(Booking::class);
++
+     }
+
+     public function isPositive()
+
+
+7) /var/www/html/app/Models/Transaction.php:57    [M] GreaterThan [ID] 9ac08970b75597fc17177266bd171a1b
+
+@@ @@
+
+     public function isPositive()
+     {
+-        return $this->amount > 0;
++        return $this->amount >= 0;
+     }
+
+     public function getFormattedAmount()
+
+
+8) /var/www/html/app/Models/User.php:64    [M] MethodCallRemoval [ID] 405b89a0aeb5e5bc4df9fbd13602d8c1
+
+@@ @@
+
+     public function changeBalance($amount, $description = null, $type = Transaction::TYPE_TOPUP, $metadata = [])
+     {
+-        DB::transaction(function () use ($amount, $description, $type, $metadata) {
+-            $balanceBefore = $this->balance;
+-
+-            if ($amount < 0 && ! $this->hasSufficientBalance(abs($amount))) {
+-                throw new \Exception('Недостаточно средств на балансе');
+-            }
+-
+-            $this->balance += $amount;
+-
+-            if ($amount > 0) {
+-                $this->last_topup_at = now();
+-            }
+-
+-            $this->save();
+-
+-            Transaction::create([
+-                'user_id' => $this->id,
+-                'booking_id' => $metadata['booking_id'] ?? null,
+-                'amount' => $amount,
+-                'type' => $type,
+-                'status' => Transaction::STATUS_COMPLETED,
+-                'description' => $description ?: "Транзакция ({$type})",
+-                'metadata' => array_merge([
+-                    'balance_before' => (float) $balanceBefore,
+-                    'balance_after' => (float) $this->balance,
+-                    'operation_timestamp' => now()->toISOString(),
+-                ], $metadata),
+-            ]);
+-        });
++
+
+         return $this;
+     }
+
+
+9) /var/www/html/app/Models/User.php:77    [M] MethodCallRemoval [ID] 170af699b2f8f2936836a9abb2101ab1
+
+@@ @@
+                 $this->last_topup_at = now();
+             }
+
+-            $this->save();
++
+
+             Transaction::create([
+                 'user_id' => $this->id,
+
+
+10) /var/www/html/app/Models/User.php:85    [M] Ternary [ID] 626d33f562322d56e6756203b73f059a
+
+@@ @@
+                 'amount' => $amount,
+                 'type' => $type,
+                 'status' => Transaction::STATUS_COMPLETED,
+-                'description' => $description ?: "Транзакция ({$type})",
++                'description' => $description ? "Транзакция ({$type})" : $description,
+                 'metadata' => array_merge([
+                     'balance_before' => (float) $balanceBefore,
+                     'balance_after' => (float) $this->balance,
+
+
+11) /var/www/html/app/Models/User.php:86    [M] UnwrapArrayMerge [ID] fcf2e9c6a4cdab832312c41cca12dca4
+
+@@ @@
+                 'type' => $type,
+                 'status' => Transaction::STATUS_COMPLETED,
+                 'description' => $description ?: "Транзакция ({$type})",
+-                'metadata' => array_merge([
+-                    'balance_before' => (float) $balanceBefore,
+-                    'balance_after' => (float) $this->balance,
+-                    'operation_timestamp' => now()->toISOString(),
+-                ], $metadata),
++                'metadata' => $metadata,
+             ]);
+         });
+
+
+12) /var/www/html/app/Models/User.php:89    [M] ArrayItem [ID] e48a1c88c0bb56e4379ddcede3559e52
+
+@@ @@
+                 'metadata' => array_merge([
+                     'balance_before' => (float) $balanceBefore,
+                     'balance_after' => (float) $this->balance,
+-                    'operation_timestamp' => now()->toISOString(),
++                    'operation_timestamp' > now()->toISOString(),
+                 ], $metadata),
+             ]);
+         });
+
+
+13) /var/www/html/app/Models/User.php:94    [M] ReturnRemoval [ID] 074f566c45e0e3993e3c5ddb5ba268a9
+
+@@ @@
+             ]);
+         });
+
+-        return $this;
++
+     }
+
+     public function deposit($amount, $description = null, $metadata = [])
+
+
+14) /var/www/html/app/Models/User.php:94    [M] This [ID] 24c0d05a44375a37785814eb3f237892
+
+@@ @@
+             ]);
+         });
+
+-        return $this;
++        return null;
+     }
+
+     public function deposit($amount, $description = null, $metadata = [])
+
+
+15) /var/www/html/app/Models/User.php:109    [M] ReturnRemoval [ID] c740a9ffe922f3664520f987ff451d97
+
+@@ @@
+
+     public function withdraw($amount, $description = null, $metadata = [])
+     {
+-        return $this->changeBalance(
+-            -abs($amount),
+-            $description,
+-            Transaction::TYPE_WITHDRAWAL,
+-            $metadata
+-        );
++
+     }
+
+     public function addCompensation($amount, $description = null, $metadata = [])
+
+
+16) /var/www/html/app/Models/User.php:127    [M] PublicVisibility [ID] 2a7c33777601d8d9be9bafa8e84f072b
+
+@@ @@
+         );
+     }
+
+-    public function addRefund($amount, $description = null, $metadata = [])
++    protected function addRefund($amount, $description = null, $metadata = [])
+     {
+         return $this->changeBalance(
+             abs($amount),
+
+
+17) /var/www/html/app/Models/User.php:139    [M] ReturnRemoval [ID] 5149877b7f596d628aa9f7cb47b1fbbd
+
+@@ @@
+
+     public function makePayment($amount, $description = null, $metadata = [])
+     {
+-        return $this->changeBalance(
+-            -abs($amount),
+-            $description,
+-            Transaction::TYPE_PAYMENT,
+-            $metadata
+-        );
++
+     }
+
+     public function getPaymentHistory($limit = 50)
+
+
+18) /var/www/html/app/Models/User.php:147    [M] IncrementInteger [ID] 72105cec88230e32dae56a1d2baa3646
+
+@@ @@
+         );
+     }
+
+-    public function getPaymentHistory($limit = 50)
++    public function getPaymentHistory($limit = 51)
+     {
+         return $this->transactions()
+             ->latest()
+
+
+Skipped mutants:
+================
