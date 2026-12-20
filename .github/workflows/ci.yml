@@ -52,6 +52,7 @@ jobs:
           php-version: '8.3'
           extensions: mbstring, xml, ctype, iconv, intl, pdo, pdo_sqlite
           coverage: pcov
+          ini-values: pcov.enabled=1, pcov.directory=${{ github.workspace }}/src/app
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
