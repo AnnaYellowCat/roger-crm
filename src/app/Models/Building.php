@@ -31,6 +31,8 @@ class Building extends Model
         'is_available' => 'boolean',
         'price_per_night' => 'decimal:2',
         'price_per_hour' => 'decimal:2',
+        'left_position' => 'integer',
+        'top_position' => 'integer',
     ];
 
     public function seats()
@@ -38,10 +40,29 @@ class Building extends Model
         return $this->hasMany(Seat::class);
     }
 
+    public function bookings()
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    public function activeBookings()
+    {
+        return $this->hasMany(Booking::class)->where('status', 'active');
+    }
+
     protected static function booted()
     {
         static::created(function ($building) {
             $building->generateSeats();
+        });
+
+        static::updated(function ($building) {
+            if ($building->wasChanged('capacity')) {
+                $building->seats()->delete();
+                $building->generateSeats();
+            } elseif ($building->wasChanged('price_per_hour')) {
+                $building->seats()->update(['price' => $building->getHourlyPrice()]);
+            }
         });
     }
 

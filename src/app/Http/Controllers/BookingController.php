@@ -112,13 +112,16 @@ class BookingController extends Controller
                 $batchTime = now();
 
                 foreach ($validated['seat_ids'] as $seatId) {
-                    // Лочим само место — это сериализует гонку двух транзакций на одно место
                     $seat = Seat::with('building')->where('id', $seatId)->lockForUpdate()->first();
                     if (! $seat) {
                         throw new Exception('Место не найдено');
                     }
 
-                    // Проверяем занятость через pivot booking_seat, а не по старому seat_id
+                    $building = $seat->building;
+                    if (! $building || $building->trashed() || ! $building->is_available || ! $seat->is_available) {
+                        throw new Exception('Место недоступно для бронирования');
+                    }
+
                     $existingBooking = Booking::where('building_id', $seat->building_id)
                         ->where('status', BookingStatus::ACTIVE)
                         ->whereHas('seats', fn ($q) => $q->where('seats.id', $seatId))

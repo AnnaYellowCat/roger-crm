@@ -12,7 +12,7 @@ class MapController extends Controller
 {
     public function index()
     {
-        $buildings = Building::with('seats')->get();
+        $buildings = Building::with(['seats' => fn ($q) => $q->orderBy('position_index')])->get();
 
         return Inertia::render('MapPage', ['buildings' => $buildings]);
     }
@@ -32,8 +32,12 @@ class MapController extends Controller
             'images' => 'nullable|array',
         ]);
 
-        if ($validated['type'] === BuildingType::COTTAGE && empty($validated['price_per_night'])) {
+        if ($validated['type'] === BuildingType::COTTAGE->value && empty($validated['price_per_night'])) {
             return redirect()->back()->with('error', 'Для коттеджа необходимо указать цену за ночь');
+        }
+
+        if ($validated['type'] !== BuildingType::COTTAGE->value) {
+            $validated['price_per_night'] = 0;
         }
 
         Building::create($validated);
@@ -56,7 +60,10 @@ class MapController extends Controller
             'images' => 'nullable|array',
         ]);
 
-        if (isset($validated['type']) && $validated['type'] === 'cottage' && empty($validated['price_per_night'])) {
+        $currentType = is_object($building->type) ? $building->type->value : $building->type;
+        $type = $validated['type'] ?? $currentType;
+
+        if ($type === 'cottage' && empty($validated['price_per_night'] ?? $building->price_per_night)) {
             return redirect()->back()->with('error', 'Для коттеджа необходимо указать цену за ночь');
         }
 
@@ -64,26 +71,28 @@ class MapController extends Controller
             $validated['price_per_night'] = 0;
         }
 
+        if (isset($validated['capacity']) && (int) $validated['capacity'] !== (int) $building->capacity && $building->activeBookings()->exists()) {
+            return redirect()->back()->with('error', 'Нельзя изменить вместимость при наличии активных броней');
+        }
+
         $wasAvailable = $building->is_available;
         $willBeAvailable = $validated['is_available'] ?? $building->is_available;
 
-        if ($wasAvailable === true && $willBeAvailable === false) {
-            try {
-                $building->update($validated);
-                $message = 'Постройка обновлена! ';
-
-                return redirect()->back()->with('success', $message);
-            } catch (Exception $e) {
-                return redirect()->back()->with('error', 'Ошибка при обновлении постройки: '.$e->getMessage());
-            }
-        } else {
+        try {
             $building->update($validated);
+
+            if ($wasAvailable !== $willBeAvailable) {
+                $building->seats()->update(['is_available' => $willBeAvailable]);
+            }
+
             $message = 'Постройка обновлена!';
             if ($wasAvailable === false && $willBeAvailable === true) {
                 $message .= ' Постройка снова доступна для бронирования.';
             }
 
             return redirect()->back()->with('success', $message);
+        } catch (Exception $e) {
+            return redirect()->back()->with('error', 'Ошибка при обновлении постройки: '.$e->getMessage());
         }
     }
 
@@ -96,9 +105,8 @@ class MapController extends Controller
             $building->update(['deletion_reason' => $deletionReason]);
             $building->delete();
             $building->seats()->update(['is_available' => false]);
-            $message = 'Постройка удалена!';
 
-            return redirect()->back()->with('success', $message);
+            return redirect()->back()->with('success', 'Постройка удалена!');
         } catch (Exception $e) {
             return redirect()->back()->with('error', 'Произошла ошибка при удалении постройки: '.$e->getMessage());
         }
