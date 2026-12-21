@@ -23,7 +23,7 @@ Route::middleware('guest')->group(function () {
     });
 
     Route::prefix('login')->group(function () {
-        Route::get('/', [AuthenticatedSessionController::class, 'create'])->name('create');
+        Route::get('/', [AuthenticatedSessionController::class, 'create'])->name('login');
         Route::post('/', [AuthenticatedSessionController::class, 'store'])->name('store');
     });
 });

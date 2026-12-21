@@ -51,7 +51,8 @@ jobs:
         with:
           php-version: '8.3'
           extensions: mbstring, xml, ctype, iconv, intl, pdo, pdo_sqlite
-          coverage: none
+          coverage: pcov
+          ini-values: pcov.enabled=1
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -67,7 +68,47 @@ jobs:
           sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' .env
           sed -i 's/^DB_DATABASE=.*/DB_DATABASE=:memory:/' .env
       - run: npm ci && npm run build
-      - run: php artisan test
+      - name: Run tests with coverage
+        run: php artisan test --coverage-clover=coverage.xml
+      - name: Coverage threshold check (warn only)
+        if: always()
+        working-directory: ./src
+        run: |
+          if [ ! -f coverage.xml ]; then
+            echo "::warning title=Coverage report missing::coverage.xml was not generated."
+            exit 0
+          fi
+
+          RATE=$(php -r '
+            $x = simplexml_load_file("coverage.xml");
+            $metrics = $x->project->metrics;
+            $total = (int)$metrics["statements"];
+            $covered = (int)$metrics["coveredstatements"];
+            echo $total > 0 ? ($covered / $total) : 0;
+          ')
+
+          PCT=$(awk -v r="$RATE" 'BEGIN{printf "%.1f", r*100}')
+          echo "Total line coverage (business logic): ${PCT}%"
+
+          {
+            echo "### Coverage"
+            echo ""
+            echo "- Total line coverage (business logic): **${PCT}%**"
+            echo "- Target: 70%"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if awk -v r="$RATE" 'BEGIN{exit !(r < 0.70)}'; then
+            echo "::warning title=Coverage below 70%::Total line coverage is ${PCT}% (target 70%). Add tests to improve coverage."
+          else
+            echo "Coverage target met."
+          fi
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-clover
+          path: src/coverage.xml
+          if-no-files-found: ignore
 
   docker:
     name: Build Docker

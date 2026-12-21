@@ -15,7 +15,6 @@
     FROM node:22-alpine AS frontend
     WORKDIR /app
     
-    # ДОБАВЛЕНО: Установка сертификатов для успешного fetch запроса
     RUN apk add --no-cache ca-certificates
     
     COPY package.json package-lock.json ./
@@ -35,12 +34,18 @@
             oniguruma-dev \
             postgresql-dev \
             ca-certificates \
+        && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \
         && docker-php-ext-install \
             pdo \
             pdo_pgsql \
             intl \
             zip \
             opcache \
+        && pecl install pcov \
+        && docker-php-ext-enable pcov \
+        && echo "pcov.enabled=1" >> /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini \
+        && echo "pcov.directory=/var/www/html/app" >> /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini \
+        && apk del .build-deps \
         && rm -rf /var/cache/apk/*
     
     COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
