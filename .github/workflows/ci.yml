@@ -68,11 +68,18 @@ jobs:
           sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' .env
           sed -i 's/^DB_DATABASE=.*/DB_DATABASE=:memory:/' .env
       - run: npm ci && npm run build
+      - name: PHPStan (warn only)
+        continue-on-error: true
+        run: |
+          if [ -x vendor/bin/phpstan ]; then
+            ./vendor/bin/phpstan analyse --memory-limit=2G || echo "::warning title=PHPStan issues::Type analysis reported errors."
+          else
+            echo "phpstan not installed, skipping."
+          fi
       - name: Run tests with coverage
         run: php artisan test --coverage-clover=coverage.xml
       - name: Coverage threshold check (warn only)
         if: always()
-        working-directory: ./src
         run: |
           if [ ! -f coverage.xml ]; then
             echo "::warning title=Coverage report missing::coverage.xml was not generated."
@@ -94,11 +101,11 @@ jobs:
             echo "### Coverage"
             echo ""
             echo "- Total line coverage (business logic): **${PCT}%**"
-            echo "- Target: 70%"
+            echo "- Target: 80%"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          if awk -v r="$RATE" 'BEGIN{exit !(r < 0.70)}'; then
-            echo "::warning title=Coverage below 70%::Total line coverage is ${PCT}% (target 70%). Add tests to improve coverage."
+          if awk -v r="$RATE" 'BEGIN{exit !(r < 0.80)}'; then
+            echo "::warning title=Coverage below 80%::Total line coverage is ${PCT}% (target 80%). Add tests to improve coverage."
           else
             echo "Coverage target met."
           fi
@@ -109,6 +116,86 @@ jobs:
           name: coverage-clover
           path: src/coverage.xml
           if-no-files-found: ignore
+
+  quality:
+    name: Quality Analysis (warn only)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install lizard
+        run: pip install lizard
+
+      - name: Complexity check (CCN <= 10)
+        continue-on-error: true
+        run: |
+          OUTPUT=$(lizard src/app src/resources/js -C 10 -w || true)
+          echo "$OUTPUT"
+          if echo "$OUTPUT" | grep -q "!!!!"; then
+            echo "::warning title=Complexity exceeded::Some functions have cyclomatic complexity above 10."
+          fi
+
+      - name: Duplication check (<= 3%)
+        continue-on-error: true
+        run: |
+          if ! npx --yes jscpd@4 src/app src/resources/js --threshold 3 --reporters console --silent; then
+            echo "::warning title=Duplication exceeded::Code duplication is above 3%."
+          fi
+
+      - name: ESLint complexity check
+        continue-on-error: true
+        run: |
+          if [ -f eslint.config.js ] || [ -f .eslintrc.js ] || [ -f .eslintrc.json ] || [ -f .eslintrc.cjs ]; then
+            if ! npx eslint src/resources/js --rule 'complexity: [warn, 10]'; then
+              echo "::warning title=ESLint issues::ESLint reported complexity or lint warnings."
+            fi
+          else
+            echo "ESLint config not found, skipping."
+          fi
+
+      - name: Security scan (Semgrep)
+        id: semgrep
+        continue-on-error: true
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: >-
+            p/security-audit
+            p/php
+
+      - name: Report quality warnings
+        if: always()
+        run: |
+          if [ "${{ steps.semgrep.outcome }}" = "failure" ]; then
+            echo "::warning title=Semgrep security issues::Semgrep found potential security issues."
+          fi
+
+  sonarcloud:
+    name: SonarCloud Analysis (warn only)
+    runs-on: ubuntu-latest
+    needs: [test]
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-clover
+          path: src
+
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.qualitygate.wait=false
 
   docker:
     name: Build Docker
@@ -130,5 +217,6 @@ jobs:
   legacy-check:
     name: Dependencies, Lint, Tests, Docker
     runs-on: ubuntu-latest
+    needs: [lint, test, docker]
     steps:
       - run: echo "Legacy required check — replaced by lint/test/docker jobs"
